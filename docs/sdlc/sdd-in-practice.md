@@ -35,26 +35,28 @@ growing without diluting what the agent works from.
 
 ## 2. Where everything lives
 
-| Thing | Path | Indexed for `docs_search`? |
+| Thing | Path | Searched with |
 | --- | --- | --- |
-| Process — the four phases | [`docs/sdlc/`](./README.md) | yes |
-| Specs | [`docs/SPECs/<code>-<slug>/`](../SPECs/README.md) | **no** — see below |
-| Task one-pagers | [`docs/tasks/<code>.task.md`](../tasks/README.md) | **no** |
-| Reference docs — how the system actually works | the rest of `docs/` | yes |
-| Rules given to every agent | [`.ai/rules/`](../../.ai/rules/README.md) | **no** |
-| Procedures the agent runs | [`.ai/skills/`](../../.ai/skills/README.md) | **no** |
+| Process — the four phases | [`docs/sdlc/`](./README.md) | `docs_search` |
+| Specs | [`docs/SPECs/<code>-<slug>/`](../SPECs/README.md) | `find_work`, never `docs_search` — see below |
+| Task one-pagers | [`docs/tasks/<code>.task.md`](../tasks/README.md) | `find_work` |
+| Records of one day — runbooks, spikes, incidents | `docs/release/`, `docs/spikes/`, `docs/incidents/` | `find_work` |
+| Reference docs — how the system actually works | the rest of `docs/` | `docs_search` |
+| Rules given to every agent | [`.ai/rules/`](../../.ai/rules/README.md) | — |
+| Procedures the agent runs | [`.ai/skills/`](../../.ai/skills/README.md) | — |
 | Guards on tool calls | [`scripts/hooks/`](../../scripts/hooks/README.md) | — |
 
-The three exclusions are one decision made three times, and it is the single most important
+Two tools instead of one is the single most important
 retrieval decision in the workspace. **Specs and tasks describe intent; the rest of `docs/`
-describes reality.** Retrieval has no notion of *planned* versus *shipped*, so an indexed
+describes reality.** Retrieval has no notion of *planned* versus *shipped*, so in one index a
 spec for a feature nobody built reads exactly like documentation of one that works — same
 vocabulary, same confident declarative sentences, often *more* detail, because it was
 written while someone was thinking hard about the problem. The result is an agent that
 describes a feature that does not exist, which is strictly worse than finding nothing: a
-missing answer is visible, a fabricated one is not.
+missing answer is visible, a fabricated one is not. So the caller chooses the question:
+`docs_search` for what is true, `find_work` for what is planned or was done.
 
-Rules and skills are excluded for a related reason — they are instructions addressed to an
+Rules and skills are in neither index, for a related reason — they are instructions addressed to an
 agent, already delivered by the agent runtime. Indexing them adds a second, worse delivery
 path in which procedural text competes with reference docs on the domain words it
 necessarily contains. Full reasoning:
@@ -255,11 +257,10 @@ A process document is a suggestion. These are the parts the tooling holds:
 - **The tracker conventions in [Phase 1](./01-origination.md#tracker-conventions) assume a
   tracker with Epics, Stories and Tasks.** The shapes map onto most tools, but the field
   names will not — adapt them rather than inventing an issue type to match the doc.
-- **Retrieval quality versus spec volume is an open question.** Specs are excluded from the
-  index today, which sidesteps it. If searching them ever becomes necessary, the right
-  shape is a *separate collection behind a separate tool*, so the caller chooses between
-  "what is planned?" and "what is true?" instead of being handed a blend with no way to
-  tell which is which. Not built.
+- **Retrieval quality versus spec volume is an open question.** Specs have an index of their
+  own, so they cannot crowd out the reference docs. But `find_work` has been measured on a
+  handful of example files only. What it does with two hundred specs, half of them
+  superseded, nobody here has seen yet.
 - **The QA-owned coverage split needs a QA engineer who will exercise it.** Where a
   developer ends up writing the scenarios, you have the format without the property that
   made it worth having — say so, rather than claiming the coverage is independent.

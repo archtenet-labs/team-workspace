@@ -45,11 +45,11 @@ exists to prevent.
 
 ### `docs-index-staleness.mjs` — PostToolUse(Edit|Write) · reports
 
-After a markdown edit, checks whether the file is in the `docs_search` corpus and, if it is,
-says the index is now stale for it — along with how old the index already was.
+After a markdown edit, checks whether `docs_search` or `find_work` searches the file and, if so,
+says that tool is now stale for it — along with how old the index already was.
 
-**Corpus membership is evaluated against `mcp/src/docs/sources.js` itself**, which exports
-`SOURCES` as data. Re-implementing the corpus rules here would create a second copy that
+**Corpus membership is evaluated against `mcp/src/docs/sources.js` itself**, which
+lists the files of both indexes. Re-implementing the corpus rules here would create a second copy that
 drifts from the first, and the hook would start reporting on files nobody indexes.
 
 It reports rather than fixes, which is the honest shape: the agent is not allowed to run

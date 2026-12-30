@@ -197,15 +197,16 @@ a commit history does not carry, and it is what makes a feature cheap to pick up
 [Feature Owning](./03-development.md#feature-owning)).
 
 **The caveat is the search index — and here it is decided rather than open.** `docs/SPECs/`
-is excluded from the `docs_search` corpus, from day one, because retrieval has no notion of
+is kept out of `docs_search`, from day one, because retrieval has no notion of
 *planned* versus *shipped*: a spec for a feature that was never built reads exactly like
 documentation of one that works. The full reasoning is in
 [`docs/SPECs/README.md`](../SPECs/README.md#excluded-from-the-search-index--on-purpose) and
 in the comment block in [`mcp/src/docs/sources.js`](../../mcp/src/docs/sources.js).
 
-This does not make specs less useful. An agent pointed at `docs/SPECs/` reads them
-directly, *knowing what they are*. The exclusion only stops them competing with reference
-documentation in a single undifferentiated ranked list.
+This does not hide them. `find_work` searches specs, together with task plans, runbooks,
+spikes and incidents, and names the kind of every result, so the reader knows it is a plan.
+The split only stops them competing with reference documentation in a single
+undifferentiated ranked list.
 
 ## Spec anatomy
 

@@ -132,8 +132,8 @@ yarn gitops:validate     # do all three overlays still build?
   - [Release runbooks](./docs/release/README.md) — One-off operations that have to happen inside a deployment window
   - [Spikes](./docs/spikes/README.md) — Investigations and audits: a question, a verdict, and when the verdict expires
   - [Knowledge sharing](./docs/knowledge-sharing/README.md) — Long-form write-ups from demos and deep dives
-  - [SPECs](./docs/SPECs/README.md) — Feature specifications, plus the [template](./docs/SPECs/_template/README.md). **Deliberately excluded from the search index** — see [why](./docs/architecture/docs-rag.md#case-study-why-specs-and-tasks-are-the-worst-offenders)
-  - [Task one-pagers](./docs/tasks/README.md) — Single-page plans for small work. Excluded from the index for the same reason
+  - [SPECs](./docs/SPECs/README.md) — Feature specifications, plus the [template](./docs/SPECs/_template/README.md). **Searched with `find_work`, never with `docs_search`** — see [why](./docs/architecture/docs-rag.md#case-study-why-specs-and-tasks-are-the-worst-offenders)
+  - [Task one-pagers](./docs/tasks/README.md) — Single-page plans for small work. Searched with `find_work`, for the same reason
 
 ### MCP Server
 
@@ -272,10 +272,10 @@ can answer questions about it. Three layers, each usable without the ones below:
 | --- | --- | --- |
 | **Structured docs** — `docs/`, service READMEs | Written knowledge in predictable places, with headings that mean something | nothing |
 | **`docs_map`** (MCP tool) | A table of contents of `docs/`: every file → sections → line ranges | nothing |
-| **`docs_search`** (MCP tool, opt-in) | Hybrid semantic + keyword retrieval across the whole curated corpus | Qdrant + a local embedding model |
+| **`docs_search`** and **`find_work`** (MCP tools, opt-in) | Hybrid semantic + keyword retrieval: the first over how things work now, the second over plans and past work | Qdrant + a local embedding model |
 
-Both tools return **pointers, not prose** — file path, heading path, line range,
-snippet. Neither answers the question; they locate the section, and the agent
+All three tools return **pointers, not prose** — file path, heading path, line range,
+snippet. None answers the question; they locate the section, and the agent
 reads the real file. That keeps the retrieval layer debuggable and free of the
 "summarise-then-hallucinate" failure mode.
 

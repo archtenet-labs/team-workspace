@@ -81,7 +81,10 @@ Without any extra dependencies, the MCP server provides:
 
 ## Option 2: Hybrid Docs Search (Opt-in)
 
-The `docs_search` tool uses a local Qdrant vector database and Transformers.js to perform semantic and keyword retrieval over all team docs, service and library READMEs, and deployment manuals.
+Two tools use a local Qdrant vector database and Transformers.js to perform semantic and keyword retrieval:
+
+- `docs_search` — how things work now: team docs, service and library READMEs, and deployment manuals.
+- `find_work` — planned and past work: specs, task plans, release runbooks, spikes and incidents.
 
 ### How to Enable
 
@@ -111,9 +114,11 @@ The `docs_search` tool uses a local Qdrant vector database and Transformers.js t
 The indexer runs on startup (if the index is missing) and schedules a daily rebuild in the background. It uses a **blue-green deployment pattern** inside Qdrant:
 
 1. A new collection is created with a timestamp (e.g. `workspace_docs_20260703160000`).
-2. Documents are parsed, chunked, embedded, and upserted.
+2. Documents are parsed and chunked. Passages that changed are embedded, the others keep the vectors they have, and all are upserted.
 3. Once successful, the `workspace_docs` alias is atomically pointed to the new collection.
 4. The old collection is dropped.
+
+The same steps then run for `find_work` and its alias `workspace_work`.
 This guarantees search never goes down during ingestion.
 
 ---

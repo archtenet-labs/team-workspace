@@ -53,7 +53,8 @@ Runs as a **stdio-only** MCP server. Configuration is loaded from the workspace 
 ### Documentation Tools
 
 - **`docs_map`** — Structured outline (table of contents) of all docs under `docs/`: every file → its sections → line ranges, each with a one-line summary. Always available, no extra dependencies. Use it to locate the right doc/section, then read that file.
-- **`docs_search`** *(opt-in)* — Hybrid semantic + keyword search over `docs/`, returning the most relevant sections as pointers (path, heading, line range, snippet, score). Combines dense embeddings (Transformers.js) with BM25 sparse vectors, fused in Qdrant via Reciprocal Rank Fusion. Available only when `DOCS_SEARCH_ENABLED=true` and the index has been built (see [Docs Hybrid Search](#docs-hybrid-search-docs_search-opt-in)).
+- **`docs_search`** *(opt-in)* — Hybrid semantic + keyword search over the documentation of how things work now, returning the most relevant sections as pointers (path, heading, line range, snippet, score). Combines dense embeddings (Transformers.js) with BM25 sparse vectors, fused in Qdrant via Reciprocal Rank Fusion. Available only when `DOCS_SEARCH_ENABLED=true` and the index has been built (see [Docs Hybrid Search](#docs-hybrid-search-docs_search-opt-in)).
+- **`find_work`** *(opt-in)* — The same search over planned and past work: specs, task plans, release runbooks, spikes and incidents. Each result names its kind. It has its own index, so a plan never appears among the answers about how things work now.
 
 > [!CAUTION]
 > **Security and Data Privacy Warnings:**
@@ -88,15 +89,16 @@ See `example.env` in the workspace root for a complete template.
 | `JIRA_TEAMS` | no | JSON object mapping team aliases to team IDs |
 | `GRAFANA_ENVS` | no | JSON object with Grafana environment credentials |
 | `MONGODB_ENVS` | no | JSON object with MongoDB connection strings |
-| `DOCS_SEARCH_ENABLED` | no | Enable the opt-in `docs_search` hybrid tool (default `false`) |
-| `QDRANT_URL` | no | Qdrant endpoint used by `docs_search` (default `http://127.0.0.1:6333`) |
+| `DOCS_SEARCH_ENABLED` | no | Enable the opt-in hybrid search tools, `docs_search` and `find_work` (default `false`) |
+| `QDRANT_URL` | no | Qdrant endpoint used by both (default `http://127.0.0.1:6333`) |
 | `QDRANT_ENGINE` | no | Container engine to use: `docker` or `wslc` (default `docker`) |
 | `DOCS_RAG_MODEL` | no | Embedding model ID (default `Snowflake/snowflake-arctic-embed-m-v1.5`) |
-| `DOCS_RAG_COLLECTION`| no | Qdrant collection name/alias (default `workspace_docs`) |
+| `DOCS_RAG_COLLECTION`| no | Qdrant alias of the `docs_search` index (default `workspace_docs`) |
+| `DOCS_RAG_WORK_COLLECTION`| no | Qdrant alias of the `find_work` index (default `workspace_work`) |
 
 ## Docs Hybrid Search (`docs_search`, opt-in)
 
-`docs_map` works out of the box with no extra setup. `docs_search` adds semantic + keyword retrieval over the whole workspace documentation and is **disabled by default**, so the server runs without embedding/Qdrant dependencies for anyone who doesn't need it. The heavy dependencies (`@huggingface/transformers`, `@qdrant/js-client-rest`) are `optionalDependencies` and are loaded only when the feature is enabled.
+`docs_map` works out of the box with no extra setup. `docs_search` and `find_work` add semantic + keyword retrieval, the first over the workspace documentation, the second over plans and past work. Both are **disabled by default**, so the server runs without embedding/Qdrant dependencies for anyone who doesn't need it. The heavy dependencies (`@huggingface/transformers`, `@qdrant/js-client-rest`) are `optionalDependencies` and are loaded only when the feature is enabled.
 
 To enable it:
 
@@ -123,14 +125,14 @@ To enable it:
    QDRANT_ENGINE='docker' # or 'wslc'
    ```
 
-4. **Auto-approve the tool** (e.g. in your IDE settings) and connect/start the server.
+4. **Auto-approve the tools** (e.g. in your IDE settings) and connect/start the server.
 
 ### What happens on startup (when `DOCS_SEARCH_ENABLED=true`)
 
 - **Qdrant auto-starts** — the server checks `QDRANT_URL/healthz`. If Qdrant isn't already up, it starts the `workspace-docs-qdrant` container via the configured engine (Docker or `wslc`) with data persisted in the git-ignored `mcp/.qdrant-storage/` and waits for it to be healthy.
-- **Index validated on startup** — after Qdrant is confirmed healthy, the server checks that the index is present (alias resolves to a non-empty collection and the local BM25 model file exists). If either is missing, it rebuilds immediately.
-- **Docs auto-ingest once a day** — the index is refreshed once per day in the background. Only successful runs are recorded in `mcp/.docs-index/ingest-state.json`. The first run downloads the embedding model (~100MB+) into `mcp/.cache/` and may take a couple of minutes.
-- **Zero-downtime re-indexing** — ingestion uses a blue-green pattern. Search queries the alias `workspace_docs`. Ingestion populates a new timestamped collection; once completed, the alias is atomically swapped to the new collection, and the old one is dropped.
+- **Index validated on startup** — after Qdrant is confirmed healthy, the server checks each index: its alias resolves to a non-empty collection, the collection was made with the model and settings this code uses, and the local BM25 model file exists. If any of that fails, it rebuilds immediately.
+- **Docs auto-ingest once a day** — the index is refreshed once per day in the background. Only successful runs are recorded in `mcp/.docs-index/ingest-state.json`. The first run downloads the embedding model (~100MB+) into `mcp/.cache/` and may take a couple of minutes; later runs embed only the passages that changed.
+- **Zero-downtime re-indexing** — ingestion uses a blue-green pattern. Search queries an alias, `workspace_docs` or `workspace_work`. Ingestion populates a new timestamped collection; once completed, the alias is atomically swapped to the new collection, and the old one is dropped.
 
 ### Manual controls (optional)
 
@@ -140,11 +142,11 @@ You normally don't need these — they're for forcing an action or debugging:
 # Diagnose
 yarn docs:health          # is the index healthy? checks BOTH halves + orphans
 yarn docs:eval            # does it still return GOOD answers? (run monthly)
-yarn docs:query "..."     # run a search from the terminal (--explain shows each half)
-yarn docs:sources         # print the full list of files that get indexed
+yarn docs:query "..."     # run a search from the terminal (--explain shows each half, --work asks find_work)
+yarn docs:sources         # print the full list of files in each index
 
 # Build
-yarn docs:ingest          # rebuild now (blue-green — safe while the tool is in use)
+yarn docs:ingest          # rebuild now (blue-green — safe while the tool is in use; --full embeds everything again)
 yarn docs:download-model  # pre-warm the embedding model cache
 yarn docs:reset --yes     # delete the index + volume and rebuild from scratch
 
@@ -168,22 +170,28 @@ is broken, and whether retrieval simply ranked the wrong thing. See
 The corpus is **declared, not discovered** — defined in `src/docs/sources.js`
 as an explicit list rather than "every `.md` in the workspace", because a
 workspace of cloned repos contains a lot of markdown that is not team knowledge.
-Currently indexed:
+For `docs_search`:
 
-- **`docs/`** — all team docs (architecture, business flows, guides), except
-  `docs/SPECs/` (`exclude: ['SPECs']`).
-- **`.ai/`** — agent **connector** docs (`exclude: ['skills']`).
+- **`docs/`** — all team docs (architecture, business flows, guides), except the
+  folders of plans and dated records, of which only the `README.md` is indexed.
+- **`.ai/`** — agent **connector** docs (`exclude: ['skills', 'rules']`).
 - **`frontend/`, `backend/`, `libs/`** — service READMEs at `depth: 1`, so a
   newly cloned service is picked up with no edit to `sources.js`.
 - **`infra/`, `configs/`, `scripts/`** — tooling READMEs.
 - Individual files: workspace `README.md` and `mcp/README.md`.
 
-Deliberately **excluded**, each for a reason worth understanding before you copy
+For `find_work`: everything in `docs/SPECs/`, `docs/tasks/`, `docs/release/`,
+`docs/spikes/` and `docs/incidents/`, without the templates.
+
+Every file is read through `src/docs/redact.js` first, which leaves out private keys,
+provider tokens and passwords in URLs, and says in which file it found them.
+
+Deliberately **kept apart or excluded**, each for a reason worth understanding before you copy
 this setup elsewhere:
 
 | Excluded | Why |
 |---|---|
-| Feature specs and task documents | Describe *intent*, not reality. Retrieval cannot tell a plan from a description, so a spec for an unbuilt feature reads like documentation of a working one. |
+| Feature specs, task documents and dated records | Searched with `find_work` only. They describe *intent*, or one day, and retrieval cannot tell a plan from a description, so a spec for an unbuilt feature reads like documentation of a working one. |
 | Agent skills (`.ai/skills/` and every mirror) | Instructions *to* an agent, not knowledge *about* the system — and each agent already receives them through its own wrapper. |
 | `CHANGELOG.md`, `_template/` | Rewritten by CI on every pipeline; placeholder prose that matches structural queries. |
 
@@ -294,26 +302,30 @@ src/
     ├── outline.js    # docs_map: markdown outline parser
     ├── tools.js      # docs_map tool implementation
     ├── chunker.js    # heading-aware chunker
-    ├── sources.js    # corpus definition
+    ├── passage.js    # the text that gets indexed: heading path, then body
+    ├── redact.js     # leaves secrets out of the index
+    ├── recipe.js     # which stored vectors can be reused
+    ├── sources.js    # corpus definition of both indexes
     ├── bm25.js       # BM25 sparse encoder (lexical side)
     ├── embedder.js   # dense embeddings
     ├── qdrant.js     # Qdrant client (alias-based blue-green)
     ├── qdrant-runtime.js # auto-start Qdrant via docker/wslc
     ├── ingest-state.js   # daily auto-ingest state
     ├── bootstrap.js  # startup wiring
-    ├── search.js     # docs_search hybrid tool implementation
+    ├── search.js     # docs_search and find_work implementation
     └── schemas.js    # docs tool schemas
 
 agent-configs/            # absolute-path templates for clients without a workspace config
 scripts/
-├── ingest-docs.mjs      # build the docs_search index (collect -> chunk -> BM25 -> embed -> swap)
+├── ingest-docs.mjs      # build both indexes (collect -> redact -> chunk -> BM25 -> embed -> swap)
 ├── list-sources.mjs     # print the resolved list of indexed files
-├── search-docs.mjs      # run a docs_search query from the terminal (--explain)
-├── docs-health.mjs      # diagnose the index: alias, points, BM25, freshness, orphans
+├── search-docs.mjs      # run a query from the terminal (--explain, --work)
+├── docs-health.mjs      # diagnose both indexes: alias, points, settings, BM25, orphans, freshness
 ├── docs-eval.mjs        # measure retrieval quality against docs-eval.json
 ├── qdrant.mjs           # engine-agnostic container control (docker/podman/wslc/…)
 ├── docs-reset.mjs       # delete the index + volume and rebuild from scratch
 └── download-model.mjs   # pre-warm/download the embedding model
+test/                     # `yarn test`: passages, vector reuse, redaction, the two corpora
 ```
 
 ### Adding a tool
@@ -328,12 +340,14 @@ decides that first.
   on every turn. Parameters are described in the input schema — each property's own
   `description` in `src/<service>/schemas.js` — not in prose in the tool description.
 - **Prefer one tool with a mode parameter to near-duplicates.** When two candidate tools would
-  share a schema, register one and add a parameter that selects the behaviour.
+  share a schema, register one and add a parameter that selects the behaviour. `docs_search`
+  and `find_work` are the exception, because they differ in what a result proves. With one
+  tool, a call that leaves the parameter out would answer a question about today from a plan.
 - **Data-access tools are read-only by default.** The warning under [Features](#features)
   applies to any new tool that reads a data store, not only to `mongodb_*`.
 - **A tool that a skill will call is named in that skill's `SKILL.md`**, at the step that uses
   it, so the skill does not depend on the model finding it by description.
-- **Leave it out of `ListTools` when it cannot work.** The Grafana, MongoDB and `docs_search`
+- **Leave it out of `ListTools` when it cannot work.** The Grafana, MongoDB and docs search
   tools are listed only when their configuration is present — the same pattern keeps an
   unconfigured tool from costing context for nothing.
 

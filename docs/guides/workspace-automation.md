@@ -50,7 +50,8 @@ avoid.
 Health means **both** halves are present, because either one alone produces
 wrong answers rather than errors:
 
-- the Qdrant alias resolves to a collection with `points_count > 0`;
+- the Qdrant alias resolves to a collection with `points_count > 0`, made with the model
+  and settings this code uses;
 - the local BM25 model file exists.
 
 `isIndexReady()` is specifically *not* a ping. An alias pointing at the empty
