@@ -1,15 +1,15 @@
 #!/usr/bin/env node
 /**
- * Health check for the two hybrid indexes, docs_search and find_work — the §13
+ * Health check for the two indexes, docs_search and find_work — the §13
  * runbook as a command.
  *
  * Checks the halves in the order that ISOLATES a fault rather than just
- * reporting one: container → alias → points → BM25 model → freshness → orphans.
+ * reporting one: container → alias → points → orphans → freshness.
  * Each check prints what it saw, so the output is a diagnosis, not a verdict.
  *
  * The reason this exists: every failure mode in this system is silent. A wiped
- * volume, an alias pointing at the empty bootstrap collection, a BM25 model
- * from a different corpus version — none of them throw. The search tools keep
+ * volume, an alias pointing at the empty bootstrap collection, an index nobody
+ * has rebuilt for a month — none of them throw. The search tools keep
  * returning well-formed responses with fewer (or zero) results, and the agent
  * answers from what it got. This command is how you find that out on purpose.
  *
@@ -17,7 +17,7 @@
  * Exit: 0 healthy · 1 degraded/broken · 2 could not check (Qdrant unreachable)
  */
 
-import { existsSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DocsQdrant, isBuildOf } from '../src/docs/qdrant.js';
@@ -78,7 +78,7 @@ async function main() {
   process.exit(1);
 }
 
-async function checkIndex({ tool, sources, alias, bm25File }) {
+async function checkIndex({ tool, sources, alias }) {
   console.log(`\n── ${tool} ──`);
 
   const files = collectDocFiles(WORKSPACE_ROOT, sources);
@@ -88,7 +88,7 @@ async function checkIndex({ tool, sources, alias, bm25File }) {
   }
 
   // ── 1. Alias resolves ────────────────────────────────────────────────────
-  console.log('[1/4] Alias');
+  console.log('[1/3] Alias');
   let live = null;
   try {
     // Qdrant nests every payload under `result`.
@@ -111,7 +111,7 @@ async function checkIndex({ tool, sources, alias, bm25File }) {
   }
 
   // ── 2. Points present ────────────────────────────────────────────────────
-  console.log('\n[2/4] Index contents');
+  console.log('\n[2/3] Index contents');
   let points = 0;
   if (live) {
     try {
@@ -120,7 +120,7 @@ async function checkIndex({ tool, sources, alias, bm25File }) {
       if (points > 0) ok(`${points} points in "${live}" (status: ${result?.status})`);
       else { bad(`Collection "${live}" has 0 points`); hint('cd mcp && yarn docs:ingest'); }
 
-      // Vectors made with other settings still return results, in no useful order.
+      // Vectors made with another model fail every search, or return results in no useful order.
       const recipe = points > 0 ? await new DocsQdrant({ url: QDRANT_URL, alias }).liveRecipe() : RECIPE;
       if (recipe !== RECIPE) {
         bad(`The index was built with "${recipe ?? 'unrecorded settings'}", this code uses "${RECIPE}"`);
@@ -135,36 +135,10 @@ async function checkIndex({ tool, sources, alias, bm25File }) {
   // something the developer can plainly see in the repo.
   console.log(`        Corpus resolves to ${files.length} files right now (indexed chunks: ${points}).`);
 
-  // ── 3. BM25 model — the other half ───────────────────────────────────────
-  // Search needs BOTH halves. Either one alone does not error; it silently
-  // degrades ranking, which is worse.
-  console.log('\n[3/4] BM25 model');
-  const bm25Path = join(INDEX_DIR, bm25File);
-  if (!existsSync(bm25Path)) {
-    bad(`BM25 model missing at ${bm25Path}`);
-    hint('cd mcp && yarn docs:ingest   (fit over the whole corpus; cannot be produced incrementally)');
-  } else {
-    try {
-      const model = JSON.parse(readFileSync(bm25Path, 'utf8'));
-      // Serialized as an array of [term, id, idf] triples — see Bm25.toJSON().
-      const terms = Array.isArray(model.vocab) ? model.vocab.length : 0;
-      const kb = (statSync(bm25Path).size / 1024).toFixed(0);
-      if (terms === 0) {
-        bad('BM25 model has an empty vocabulary — it was fit over an empty corpus');
-        hint('cd mcp && yarn docs:sources   (check the corpus resolves to files)');
-      } else {
-        ok(`${terms} terms, ${kb} KB, k1=${model.k1} b=${model.b}, avgdl ${Number(model.avgdl ?? 0).toFixed(1)}`);
-      }
-    } catch (e) {
-      bad(`BM25 model is unreadable: ${e.message}`);
-      hint('cd mcp && yarn docs:ingest');
-    }
-  }
-
-  // ── 4. Orphans ───────────────────────────────────────────────────────────
+  // ── 3. Orphans ───────────────────────────────────────────────────────────
   // Exactly one collection is the healthy state. More means an ingest died
   // before its alias swap and left a half-built collection consuming disk.
-  console.log('\n[4/4] Orphan collections');
+  console.log('\n[3/3] Orphan collections');
   try {
     const { result } = await api('/collections');
     const ours = (result?.collections ?? []).map((c) => c.name).filter((n) => n === alias || isBuildOf(alias, n));

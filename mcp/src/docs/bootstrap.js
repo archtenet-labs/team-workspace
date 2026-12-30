@@ -1,7 +1,7 @@
 /**
- * Startup wiring for the opt-in hybrid docs search:
+ * Startup wiring for the opt-in docs search:
  *   1. auto-start the local Qdrant container (if not already running)
- *   2. validate the index is actually present (Qdrant points + BM25 model)
+ *   2. validate the index is actually present (Qdrant points)
  *   3. rebuild in the background if the index is missing/empty, if it was built
  *      with other embedding settings, or if the daily refresh is due
  *
@@ -14,7 +14,6 @@
  */
 
 import { spawn } from 'child_process';
-import { existsSync } from 'fs';
 import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
 import { ensureQdrantRunning } from './qdrant-runtime.js';
@@ -28,7 +27,6 @@ import { logger } from '../utils/logger.js';
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const MCP_ROOT = join(__dirname, '..', '..');
 const INGEST_SCRIPT = join(MCP_ROOT, 'scripts', 'ingest-docs.mjs');
-const INDEX_DIR = process.env.DOCS_RAG_INDEX_DIR || join(MCP_ROOT, '.docs-index');
 const WORKSPACE_ROOT = process.env.DOCS_RAG_WORKSPACE || join(MCP_ROOT, '..');
 
 /**
@@ -60,20 +58,15 @@ export async function bootstrapDocsSearch(config) {
 }
 
 /**
- * The index is healthy only if BOTH sides are present: the Qdrant alias points
- * at a non-empty collection AND the local BM25 model file exists. Its vectors
- * must also come from the recipe this code embeds queries with: after a change
- * of model or pooling the old index still answers, and ranks at random.
+ * The index is healthy only if the Qdrant alias points at a non-empty collection
+ * AND its vectors come from the recipe this code embeds queries with: an index
+ * made with another model cannot answer, or answers in no useful order.
  *
  * An index with nothing to hold is healthy when it is empty: a new workspace has
  * no specs or incidents yet.
  */
 async function isIndexHealthy(url, index) {
   if (collectDocFiles(WORKSPACE_ROOT, index.sources).length === 0) return true;
-
-  const bm25Path = join(INDEX_DIR, index.bm25File);
-  const bm25Ok = existsSync(bm25Path);
-  if (!bm25Ok) logger.warn(`[docs-rag] ${index.tool}: BM25 model missing at ${bm25Path}`);
 
   let qdrantOk = false;
   let recipe = null;
@@ -87,7 +80,7 @@ async function isIndexHealthy(url, index) {
   if (!qdrantOk) logger.warn(`[docs-rag] ${index.tool}: Qdrant index missing or empty`);
   else if (recipe !== RECIPE) logger.warn(`[docs-rag] ${index.tool}: index built with "${recipe}", this code uses "${RECIPE}"`);
 
-  return bm25Ok && qdrantOk && recipe === RECIPE;
+  return qdrantOk && recipe === RECIPE;
 }
 
 /**

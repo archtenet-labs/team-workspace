@@ -1,5 +1,5 @@
 /**
- * Qdrant access for hybrid docs search.
+ * Qdrant access for docs search.
  *
  * One instance serves one index, named by its alias (see INDEXES in sources.js).
  *
@@ -14,6 +14,7 @@
 
 import { createHash } from 'crypto';
 import { logger } from '../utils/logger.js';
+import { bestSections, RARE } from './ranking.js';
 
 /** Deterministic UUID from a chunk key, so re-ingestion upserts in place. */
 export function pointId(key) {
@@ -29,6 +30,25 @@ export function isBuildOf(alias, name) {
   return name.startsWith(`${alias}_`) && /^(\d{14}|bootstrap|migrated)$/.test(name.slice(alias.length + 1));
 }
 
+/**
+ * One point per passage, with one vector per token. Qdrant scores a passage by
+ * adding up, for each token of the question, its closest token in the passage.
+ *
+ * `hnsw_config.m: 0` switches the approximate index off, so every search compares
+ * with every passage. That is exact, and at a thousand passages it takes a few
+ * milliseconds; building the graph over every token would take longer than it
+ * ever saves. See docs/architecture/docs-rag.md for when that stops being true.
+ */
+const vectorsConfig = (dim) => ({
+  tokens: {
+    size: dim,
+    distance: 'Dot',
+    datatype: 'float16',
+    multivector_config: { comparator: 'max_sim' },
+    hnsw_config: { m: 0 },
+  },
+});
+
 export class DocsQdrant {
   constructor({ url, dim, alias }) {
     this.url = url;
@@ -37,6 +57,9 @@ export class DocsQdrant {
     this.client = null;
     // The actual collection name used during ingestion (timestamped).
     this._ingestCollection = null;
+    // The collection that vectors are reused from, and its points by passage hash.
+    this._live = null;
+    this._liveIds = new Map();
   }
 
   async connect() {
@@ -50,29 +73,30 @@ export class DocsQdrant {
   // ─── Search (queries the alias) ────────────────────────────────────────────
 
   /**
-   * Hybrid query: dense + sparse prefetch fused with RRF. Queries the alias.
+   * The `limit` best sections for a question. Queries the alias.
    *
-   * RRF scores depend only on ranks, so exact ties are common, and Qdrant returns
-   * tied points in no fixed order: the same question could get another first
-   * result each time. So every fused candidate is fetched, and ties are settled
-   * by id before the list is cut.
+   * One request, several searches: the question against every passage, and for each
+   * exact name in it, against the passages that hold that name. ranking.js makes one
+   * list of them. More passages than `limit` are fetched because a section can be
+   * several passages and is answered once.
    */
-  async hybridSearch({ dense, sparse, limit = 5 }) {
+  async search({ tokens, names = [], limit = 5 }) {
     const client = await this.connect();
-    const res = await withRetry(
-      () =>
-        client.query(this.alias, {
-          prefetch: [
-            { query: dense, using: 'dense', limit: limit * 4 },
-            { query: { indices: sparse.indices, values: sparse.values }, using: 'lexical', limit: limit * 4 },
-          ],
-          query: { fusion: 'rrf' },
-          limit: limit * 8, // both prefetch lists in full
-          with_payload: true,
-        }),
-      'query'
-    );
-    return (res.points || []).sort((a, b) => b.score - a.score || (a.id < b.id ? -1 : 1)).slice(0, limit);
+    const query = { query: tokens, using: 'tokens', with_payload: true };
+    const searches = [
+      { ...query, limit: limit * 4 },
+      ...names.map((name) => ({ ...query, limit: RARE + 1, filter: { must: [{ key: 'names', match: { value: name } }] } })),
+    ];
+    const res = await withRetry(() => client.queryBatch(this.alias, { searches }), 'query');
+    const [byMeaning, ...byName] = res.map(({ points }) => points);
+    return bestSections(byMeaning, byName, limit);
+  }
+
+  /** How many passages hold this exact name. */
+  async countWithName(name) {
+    const client = await this.connect();
+    const { count } = await client.count(this.alias, { filter: { must: [{ key: 'names', match: { value: name } }] } });
+    return count;
   }
 
   // ─── Health ────────────────────────────────────────────────────────────────
@@ -114,33 +138,45 @@ export class DocsQdrant {
     const client = await this.connect();
     const ts = new Date().toISOString().replace(/[-:T]/g, '').slice(0, 14);
     this._ingestCollection = `${this.alias}_${ts}`;
-    await client.createCollection(this._ingestCollection, {
-      vectors: { dense: { size: this.dim, distance: 'Cosine' } },
-      sparse_vectors: { lexical: {} },
-    });
+    await client.createCollection(this._ingestCollection, { vectors: vectorsConfig(this.dim) });
+    await client.createPayloadIndex(this._ingestCollection, { field_name: 'names', field_schema: 'keyword', wait: true });
     logger.info(`[docs-rag] Created new collection "${this._ingestCollection}" (dim=${this.dim})`);
     return this._ingestCollection;
   }
 
-  /** Vectors of the live index made with `recipe`, by passage hash, for reuse. */
-  async loadVectors(recipe) {
-    const vectors = new Map();
+  /** Remember which passages of the live index have vectors made with `recipe`. */
+  async openForReuse(recipe) {
     const client = await this.connect();
-    const live = await this._resolveAlias(client);
-    if (!live) return vectors;
+    this._liveIds.clear();
+    this._live = await this._resolveAlias(client);
+    if (!this._live) return;
 
     let offset;
     do {
       const page = await withRetry(
-        () => client.scroll(live, { limit: 256, offset, with_payload: ['hash', 'recipe'], with_vector: ['dense'] }),
+        () => client.scroll(this._live, { limit: 1000, offset, with_payload: ['hash', 'recipe'] }),
         'scroll'
       );
-      for (const { payload, vector } of page.points) {
-        if (payload?.recipe === recipe && payload.hash) vectors.set(payload.hash, vector.dense);
+      for (const { id, payload } of page.points) {
+        if (payload?.recipe === recipe && payload.hash) this._liveIds.set(payload.hash, id);
       }
       offset = page.next_page_offset;
     } while (offset !== null && offset !== undefined);
-    return vectors;
+  }
+
+  /**
+   * The vectors the live index has for these passage hashes. Read batch by batch:
+   * a passage has a vector per token, so all of them at once would fill the memory.
+   */
+  async reusableVectors(hashes) {
+    const byId = new Map(hashes.filter((h) => this._liveIds.has(h)).map((h) => [this._liveIds.get(h), h]));
+    if (byId.size === 0) return new Map();
+    const client = await this.connect();
+    const points = await withRetry(
+      () => client.retrieve(this._live, { ids: [...byId.keys()], with_payload: false, with_vector: ['tokens'] }),
+      'retrieve'
+    );
+    return new Map(points.map(({ id, vector }) => [byId.get(id), vector.tokens]));
   }
 
   /** Upsert points into the current ingest collection. */
@@ -278,10 +314,7 @@ export class DocsQdrant {
     const bootstrap = `${this.alias}_bootstrap`;
     const { exists } = await client.collectionExists(bootstrap);
     if (!exists) {
-      await client.createCollection(bootstrap, {
-        vectors: { dense: { size: this.dim, distance: 'Cosine' } },
-        sparse_vectors: { lexical: {} },
-      });
+      await client.createCollection(bootstrap, { vectors: vectorsConfig(this.dim) });
     }
     // Use delete + create to avoid conflict if a stale alias entry exists.
     await client.updateCollectionAliases({

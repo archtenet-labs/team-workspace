@@ -49,7 +49,7 @@
       }
     }
   ],
-  "$noise": "Compare the trend across runs, not absolute values. With 80 docs_search cases one query moving rank shifts recall@1 by 1.25 points and MRR by up to 0.01, so look for a consistent direction before concluding anything. find_work has 10 cases over a handful of example files: they check that it works, not how good it is.",
+  "$noise": "Compare the trend across runs, not absolute values. With 202 docs_search cases one query moving rank shifts recall@1 by 0.49504950495049505 points and MRR by up to 0.00, so look for a consistent direction before concluding anything. find_work has 10 cases over a handful of example files: they check that it works, not how good it is.",
   "thresholds": {
     "docs_search": {
       "recallAt1": 0.55,
@@ -593,6 +593,806 @@
       "query": "where do I keep the result of a one-off investigation",
       "expect": [
         { "file": "docs/spikes/README.md", "sections": ["Spikes", "When to write one"] }
+      ]
+    },
+    {
+      "query": "what reminds me to update the documentation after I push",
+      "expect": [
+        { "file": "scripts/hooks/README.md", "sections": ["`docs-delivery-gate.mjs` — PostToolUse(Bash | *safe_push*) · reports"] },
+        { "file": "docs/sdlc/03-development.md", "sections": ["Docs delivery"] },
+        { "file": "docs/guides/sdlc-quickstart.md", "sections": ["5. Deliver the docs"] },
+        { "file": "docs/sdlc/sdd-in-practice.md", "sections": ["8. Documentation as a tracked deliverable"] },
+        { "file": "docs/sdlc/README.md", "sections": ["Hooks"] }
+      ]
+    },
+    {
+      "query": "how far back can I search for a trace in Loki",
+      "expect": [
+        { "file": ".ai/connectors/grafana/README.md", "sections": ["`trace-id.mjs` options"] },
+        { "file": "docs/guides/tracing-a-request.md", "sections": ["From a shell"] }
+      ]
+    },
+    {
+      "query": "CACHE_TTL is not set, what happens",
+      "expect": [
+        { "file": "libs/tw-cache/README.md", "sections": ["Setup"] }
+      ]
+    },
+    {
+      "query": "where do the redux slices live",
+      "expect": [
+        { "file": "frontend/host-frontend/README.md", "sections": ["Source Structure", "Internal Navigation"] }
+      ]
+    },
+    {
+      "query": "what to include when I report a stale data bug",
+      "expect": [
+        { "file": "docs/guides/debugging-the-cache.md", "sections": ["Turning a cache incident into a bug report"] }
+      ]
+    },
+    {
+      "query": "do health checks end up in the request logs",
+      "expect": [
+        { "file": "backend/README.md", "sections": ["Conventions"] },
+        { "file": "docs/architecture/distributed-tracing.md", "sections": ["5. What actually makes the chain reconstructable"] },
+        { "file": "libs/tw-logger/README.md", "sections": ["Request logging"] }
+      ]
+    },
+    {
+      "query": "how do I add my own tool to the MCP server",
+      "expect": [
+        { "file": "mcp/README.md", "sections": ["Adding a tool"] },
+        { "file": "docs/guides/mcp-server.md", "sections": ["MCP Tools, Connectors, and Where New Functionality Goes"] }
+      ]
+    },
+    {
+      "query": "where does a trace start when a user clicks a button",
+      "expect": [
+        { "file": "docs/architecture/distributed-tracing.md", "sections": ["The entry point — the browser", "The interceptor"] },
+        { "file": "frontend/README.md", "sections": ["Distributed tracing starts here"] },
+        { "file": "frontend/host-frontend/README.md", "sections": ["The trace interceptor"] }
+      ]
+    },
+    {
+      "query": "the service does not start, missing type declarations",
+      "expect": [
+        { "file": "docs/guides/onboarding.md", "sections": ["Step 2b — Build the Shared Libraries"] }
+      ]
+    },
+    {
+      "query": "when is it worth asking the agent to review a merge request",
+      "expect": [
+        { "file": "docs/sdlc/03-development.md", "sections": ["Code review"] }
+      ]
+    },
+    {
+      "query": "is it fine to say that a change needs no documentation",
+      "expect": [
+        { "file": "docs/guides/sdlc-quickstart.md", "sections": ["5. Deliver the docs"] }
+      ]
+    },
+    {
+      "query": "where are the cache passwords defined in the cluster",
+      "expect": [
+        { "file": "infra/git-ops/README.md", "sections": ["Structure", "The shared cache server"] }
+      ]
+    },
+    {
+      "query": "why are skill files not in the search index",
+      "expect": [
+        { "file": "docs/architecture/docs-rag.md", "sections": ["Case study: why agent skills do not belong either", "What this workspace deliberately keeps out"] }
+      ]
+    },
+    {
+      "query": "the index is gone every time colima restarts",
+      "expect": [
+        { "file": "docs/guides/qdrant-runtimes.md", "sections": ["Colima / Rancher Desktop / Lima (macOS, Linux)"] }
+      ]
+    },
+    {
+      "query": "how long can a chunk be",
+      "expect": [
+        { "file": "docs/architecture/docs-rag.md", "sections": ["1. Chunking — heading-aware, tables and code atomic"] }
+      ]
+    },
+    {
+      "query": "get the owner together with the product in one request",
+      "expect": [
+        { "file": "backend/products-service/README.md", "sections": ["Endpoints"] }
+      ]
+    },
+    {
+      "query": "epic for tech debt and refactoring",
+      "expect": [
+        { "file": "docs/sdlc/01-origination.md", "sections": ["Recurring bucket Epics"] }
+      ]
+    },
+    {
+      "query": "who automates the end-to-end tests",
+      "expect": [
+        { "file": "docs/sdlc/04-verification.md", "sections": ["AQA"] },
+        { "file": "docs/sdlc/README.md", "sections": ["Roles"] }
+      ]
+    },
+    {
+      "query": "is the in-memory cache store good enough for tests",
+      "expect": [
+        { "file": "docs/architecture/shared-cache.md", "sections": ["1. The stores — one interface, two implementations"] },
+        { "file": "libs/tw-cache/README.md", "sections": ["Testing code that uses the cache"] }
+      ]
+    },
+    {
+      "query": "difference between the test and prod environments",
+      "expect": [
+        { "file": "infra/git-ops/README.md", "sections": ["The three environments"] },
+        { "file": "infra/README.md", "sections": ["Philosophy"] }
+      ]
+    },
+    {
+      "query": "copy versions from test to production without copying the config",
+      "expect": [
+        { "file": "infra/git-ops/README.md", "sections": ["Doing a promotion"] }
+      ]
+    },
+    {
+      "query": "JIRA_DEFAULT_PROJECT",
+      "expect": [
+        { "file": "mcp/README.md", "sections": ["Environment Variables"] }
+      ]
+    },
+    {
+      "query": "do we inject anything into the pods to collect logs",
+      "expect": [
+        { "file": "infra/README.md", "sections": ["Observability"] },
+        { "file": "docs/architecture/distributed-tracing.md", "sections": ["From stdout to an answer", "What is actually true"] },
+        { "file": "infra/git-ops/README.md", "sections": ["Required environment for tracing"] }
+      ]
+    },
+    {
+      "query": "can Qdrant rank by keywords on its own",
+      "expect": [
+        { "file": "docs/architecture/docs-rag.md", "sections": ["3. Sparse BM25 — the keyword half, in-house"] }
+      ]
+    },
+    {
+      "query": "at what point should the search index stop living on every laptop",
+      "expect": [
+        { "file": "docs/architecture/docs-rag.md", "sections": ["Signals it is time to move", "The position"] }
+      ]
+    },
+    {
+      "query": "where do the grafana tokens go",
+      "expect": [
+        { "file": ".ai/connectors/grafana/README.md", "sections": ["Credentials"] },
+        { "file": "mcp/README.md", "sections": ["Environment Variables"] }
+      ]
+    },
+    {
+      "query": "which services take part in a checkout",
+      "expect": [
+        { "file": "docs/business/checkout-flow.md", "sections": ["Overview", "Stages"] }
+      ]
+    },
+    {
+      "query": "JWT_SECRET default",
+      "expect": [
+        { "file": "backend/users-service/README.md", "sections": ["Development"] },
+        { "file": "backend/products-service/README.md", "sections": ["Development"] },
+        { "file": "backend/products-sync-service/README.md", "sections": ["Development"] }
+      ]
+    },
+    {
+      "query": "what does QA need before testing can start",
+      "expect": [
+        { "file": "docs/sdlc/04-verification.md", "sections": ["Inputs"] }
+      ]
+    },
+    {
+      "query": "log a message without passing the trace id around",
+      "expect": [
+        { "file": "libs/tw-logger/README.md", "sections": ["3. Log", "The two loggers"] },
+        { "file": "docs/architecture/distributed-tracing.md", "sections": ["2. The automatic path — NestJS request-scoped DI"] }
+      ]
+    },
+    {
+      "query": "is a user that does not exist cached too",
+      "expect": [
+        { "file": "libs/tw-cache/README.md", "sections": ["Owner: read-through, and the invalidation contract"] },
+        { "file": "docs/architecture/shared-cache.md", "sections": ["3. Read-through — `ReadThroughService`", "The consumer's read"] }
+      ]
+    },
+    {
+      "query": "what are the steps from an idea to a released change",
+      "expect": [
+        { "file": "docs/sdlc/README.md", "sections": ["The four phases", "Master flow"] }
+      ]
+    },
+    {
+      "query": "what do I write in the epic description",
+      "expect": [
+        { "file": "docs/sdlc/01-origination.md", "sections": ["Epic description skeleton"] }
+      ]
+    },
+    {
+      "query": "half-built Qdrant collections left behind after a crash",
+      "expect": [
+        { "file": "docs/architecture/docs-rag.md", "sections": ["Orphan sweeping — self-healing after crashes"] }
+      ]
+    },
+    {
+      "query": "when does the daily setup actually run",
+      "expect": [
+        { "file": "docs/guides/workspace-automation.md", "sections": ["4. Daily workspace setup — one ingest for every repo", "What runs automatically"] },
+        { "file": "scripts/README.md", "sections": ["daily-setup-guard.mjs"] }
+      ]
+    },
+    {
+      "query": "why does ensureTraceId write into the request headers",
+      "expect": [
+        { "file": "docs/architecture/distributed-tracing.md", "sections": ["1. Generation — the seed"] }
+      ]
+    },
+    {
+      "query": "I'm new here, what should I read first",
+      "expect": [
+        { "file": "docs/README.md", "sections": ["Start here"] },
+        { "file": "docs/sdlc/README.md", "sections": ["Where to start"] },
+        { "file": "docs/guides/README.md", "sections": ["Getting started"] }
+      ]
+    },
+    {
+      "query": "which embedding model do we use and why",
+      "expect": [
+        { "file": "docs/architecture/docs-rag.md", "sections": ["2. Local embedding generation — ONNX, in-process, no Python"] }
+      ]
+    },
+    {
+      "query": "git pull for all nested repositories",
+      "expect": [
+        { "file": "scripts/README.md", "sections": ["update-workspace.mjs", "Scripts"] },
+        { "file": "docs/guides/workspace-automation.md", "sections": ["Command reference"] }
+      ]
+    },
+    {
+      "query": "podman machine init",
+      "expect": [
+        { "file": "docs/guides/qdrant-runtimes.md", "sections": ["Podman"] }
+      ]
+    },
+    {
+      "query": "DEPLOYMENT_NAME",
+      "expect": [
+        { "file": "infra/git-ops/README.md", "sections": ["Required environment for tracing"] },
+        { "file": "libs/tw-logger/README.md", "sections": ["Configuration"] },
+        { "file": "backend/users-service/README.md", "sections": ["Development"] },
+        { "file": "backend/products-service/README.md", "sections": ["Development"] },
+        { "file": "backend/products-sync-service/README.md", "sections": ["Development"] }
+      ]
+    },
+    {
+      "query": "we also use axios in the browser, is that traced",
+      "expect": [
+        { "file": "docs/architecture/distributed-tracing.md", "sections": ["One interceptor per HTTP client actually in use"] }
+      ]
+    },
+    {
+      "query": "guidelines for writing a new agent hook",
+      "expect": [
+        { "file": "scripts/hooks/README.md", "sections": ["Adding one"] }
+      ]
+    },
+    {
+      "query": "which files belong in a spec folder",
+      "expect": [
+        { "file": "docs/sdlc/02-specification.md", "sections": ["Spec anatomy"] },
+        { "file": "docs/SPECs/README.md", "sections": ["Naming and layout"] }
+      ]
+    },
+    {
+      "query": "what does a single log line look like",
+      "expect": [
+        { "file": "libs/tw-logger/README.md", "sections": ["The record"] },
+        { "file": "docs/architecture/distributed-tracing.md", "sections": ["The log record"] }
+      ]
+    },
+    {
+      "query": "does search get worse when we add more documents",
+      "expect": [
+        { "file": "docs/guides/docs-rag-evaluation.md", "sections": ["Why this is a scheduled ritual, not a one-off", "The crowding effect, observed"] }
+      ]
+    },
+    {
+      "query": "fetch failed in the middle of an ingest",
+      "expect": [
+        { "file": "docs/architecture/docs-rag.md", "sections": ["Transient failure retry"] }
+      ]
+    },
+    {
+      "query": "should I search Grafana with the script or with the MCP tool",
+      "expect": [
+        { "file": ".ai/connectors/grafana/README.md", "sections": ["Connector or MCP tool?"] }
+      ]
+    },
+    {
+      "query": "ambiguous: true in a reconstructed trace",
+      "expect": [
+        { "file": "docs/guides/tracing-a-request.md", "sections": ["Reading the result without drawing false conclusions"] },
+        { "file": "docs/architecture/distributed-tracing.md", "sections": ["Being honest about the heuristics", "The trade-offs, stated fairly"] }
+      ]
+    },
+    {
+      "query": "could a team that does not use NestJS copy our cache design",
+      "expect": [
+        { "file": "docs/architecture/shared-cache.md", "sections": ["Applying this to other stacks", "Adapting it — the parts that are ours, not yours"] }
+      ]
+    },
+    {
+      "query": "I gave a demo, should I write it up",
+      "expect": [
+        { "file": "docs/knowledge-sharing/README.md", "sections": ["When to write one"] }
+      ]
+    },
+    {
+      "query": "start a local cache server and watch services share entries",
+      "expect": [
+        { "file": "docs/guides/debugging-the-cache.md", "sections": ["Seeing the sharing actually happen"] }
+      ]
+    },
+    {
+      "query": "how do I name a bug that touches two repos",
+      "expect": [
+        { "file": "docs/sdlc/01-origination.md", "sections": ["Summary naming"] }
+      ]
+    },
+    {
+      "query": "trigger a recalculation for one category",
+      "expect": [
+        { "file": "backend/products-sync-service/README.md", "sections": ["Endpoints", "Development"] }
+      ]
+    },
+    {
+      "query": "my knowledge sharing article is out of date, rewrite it or not",
+      "expect": [
+        { "file": "docs/knowledge-sharing/README.md", "sections": ["Staleness"] }
+      ]
+    },
+    {
+      "query": "how do I find out which version is running in prod",
+      "expect": [
+        { "file": "infra/git-ops/README.md", "sections": ["git-ops", "Doing a promotion"] }
+      ]
+    },
+    {
+      "query": "the agent tried to push to main and was stopped",
+      "expect": [
+        { "file": "scripts/hooks/README.md", "sections": ["`guard-protected-branch.mjs` — PreToolUse(Bash) · blocks"] }
+      ]
+    },
+    {
+      "query": "how do separate log lines turn into a call graph",
+      "expect": [
+        { "file": "docs/architecture/distributed-tracing.md", "sections": ["5. What actually makes the chain reconstructable"] },
+        { "file": "libs/tw-logger/README.md", "sections": ["Request logging"] }
+      ]
+    },
+    {
+      "query": "how often should we measure search quality",
+      "expect": [
+        { "file": "docs/guides/docs-rag-evaluation.md", "sections": ["When to run it"] }
+      ]
+    },
+    {
+      "query": "wouldn't it be safer to have no automatic tasks at all",
+      "expect": [
+        { "file": "docs/guides/workspace-automation.md", "sections": ["Why this workspace is still built this way"] }
+      ]
+    },
+    {
+      "query": "deriveTraceId",
+      "expect": [
+        { "file": "libs/tw-tracing/README.md", "sections": ["API", "Work with no inbound request"] },
+        { "file": "docs/architecture/distributed-tracing.md", "sections": ["4. The manual fallback", "The identity"] }
+      ]
+    },
+    {
+      "query": "where are the logs of the background ingest",
+      "expect": [
+        { "file": "docs/guides/workspace-automation.md", "sections": ["Log reference"] }
+      ]
+    },
+    {
+      "query": "use a Qdrant that runs on another machine",
+      "expect": [
+        { "file": "docs/guides/qdrant-runtimes.md", "sections": ["`external` — Qdrant managed elsewhere"] }
+      ]
+    },
+    {
+      "query": "where do I register a new workspace script",
+      "expect": [
+        { "file": "scripts/README.md", "sections": ["Adding a New Script"] }
+      ]
+    },
+    {
+      "query": "docs:health exits with 2",
+      "expect": [
+        { "file": "docs/guides/docs-rag-operations.md", "sections": ["Is it healthy?"] }
+      ]
+    },
+    {
+      "query": "on which port does the products microfrontend run",
+      "expect": [
+        { "file": "frontend/host-frontend/README.md", "sections": ["Remotes (Microfrontends)"] },
+        { "file": "frontend/products-frontend/README.md", "sections": ["Development"] },
+        { "file": "docs/architecture/architecture.md", "sections": ["System Boundaries"] }
+      ]
+    },
+    {
+      "query": "can several people implement one spec in parallel",
+      "expect": [
+        { "file": "docs/sdlc/02-specification.md", "sections": ["Who authors the technical layer, and who implements it"] }
+      ]
+    },
+    {
+      "query": "who passes the trace id on to the next service",
+      "expect": [
+        { "file": "libs/tw-tracing/README.md", "sections": ["@tw/tracing"] },
+        { "file": "libs/tw-http-connector/README.md", "sections": ["@tw/http-connector", "Usage", "The two contract headers"] },
+        { "file": "docs/architecture/distributed-tracing.md", "sections": ["3. Outbound propagation"] },
+        { "file": "libs/README.md", "sections": ["The tracing libraries"] }
+      ]
+    },
+    {
+      "query": "use the hooks with another coding agent",
+      "expect": [
+        { "file": "scripts/hooks/README.md", "sections": ["Wiring them into another agent"] }
+      ]
+    },
+    {
+      "query": "NOPERM when I set a key by hand",
+      "expect": [
+        { "file": "docs/guides/debugging-the-cache.md", "sections": ["The ACL refusing a write is the design working"] }
+      ]
+    },
+    {
+      "query": "tell the agent my name and role",
+      "expect": [
+        { "file": ".ai/whoami.example.md", "sections": ["Me", "Current Operator"] }
+      ]
+    },
+    {
+      "query": "which parts of a spec does the BA write and which the developer",
+      "expect": [
+        { "file": "docs/sdlc/sdd-in-practice.md", "sections": ["4. Staged authoring is what makes collaboration possible"] },
+        { "file": "docs/SPECs/README.md", "sections": ["How one gets written"] },
+        { "file": "docs/sdlc/02-specification.md", "sections": ["Stages and ownership", "Stage A — Seed (BA)", "Stage B — Complete (Architect / Dev)"] },
+        { "file": "docs/guides/sdlc-quickstart.md", "sections": ["3. If it is spec-sized"] }
+      ]
+    },
+    {
+      "query": "what does the API return when something is not found",
+      "expect": [
+        { "file": "docs/architecture/api-contracts.md", "sections": ["Response Format", "HTTP Status Codes"] }
+      ]
+    },
+    {
+      "query": "does the http connector handle OAuth tokens",
+      "expect": [
+        { "file": "libs/tw-http-connector/README.md", "sections": ["Scope"] }
+      ]
+    },
+    {
+      "query": "our service is plain Express, not NestJS, how do we join the traces",
+      "expect": [
+        { "file": "libs/tw-tracing/README.md", "sections": ["Other stacks"] },
+        { "file": "docs/architecture/distributed-tracing.md", "sections": ["Applying this to other stacks"] }
+      ]
+    },
+    {
+      "query": "breaking change in a shared library",
+      "expect": [
+        { "file": "libs/README.md", "sections": ["Conventions"] }
+      ]
+    },
+    {
+      "query": "when does the cached catalogue with owners expire",
+      "expect": [
+        { "file": "docs/architecture/shared-cache.md", "sections": ["The composite — the clock is the invalidation"] },
+        { "file": "libs/tw-cache/README.md", "sections": ["Composites: request keys, local invalidation plus a short TTL"] }
+      ]
+    },
+    {
+      "query": "set up the MCP server in Kiro",
+      "expect": [
+        { "file": "mcp/README.md", "sections": ["Kiro"] }
+      ]
+    },
+    {
+      "query": "how many times does the http client retry a failed call",
+      "expect": [
+        { "file": "libs/tw-http-connector/README.md", "sections": ["What it does besides tracing"] }
+      ]
+    },
+    {
+      "query": "what is the difference between a cache owner and a cache consumer",
+      "expect": [
+        { "file": "libs/tw-cache/README.md", "sections": ["@tw/cache"] }
+      ]
+    },
+    {
+      "query": "how do the same rules reach Cursor, Copilot and Claude Code",
+      "expect": [
+        { "file": ".ai/README.md", "sections": ["Rules and skills — one source, generated wrappers"] },
+        { "file": "README.md", "sections": ["How the Workspace Tells an AI Agent What To Do"] }
+      ]
+    },
+    {
+      "query": "does our company have to pay for Docker Desktop",
+      "expect": [
+        { "file": "docs/guides/qdrant-runtimes.md", "sections": ["Docker Desktop / Docker Engine", "Which one should we use?"] }
+      ]
+    },
+    {
+      "query": "can I set a different user agent for a single call",
+      "expect": [
+        { "file": "libs/tw-http-connector/README.md", "sections": ["The two contract headers"] }
+      ]
+    },
+    {
+      "query": "the code ended up different from the spec",
+      "expect": [
+        { "file": "docs/guides/sdlc-quickstart.md", "sections": ["6. Close the loop", "Common situations"] },
+        { "file": "docs/sdlc/02-specification.md", "sections": ["Amendments — the default is the same spec"] },
+        { "file": "docs/sdlc/sdd-in-practice.md", "sections": ["7. Amendments — the discipline that decides whether specs stay honest"] },
+        { "file": "docs/SPECs/README.md", "sections": ["Amendments"] }
+      ]
+    },
+    {
+      "query": "how is a cache key built",
+      "expect": [
+        { "file": "docs/architecture/shared-cache.md", "sections": ["4. The key builders — the registry", "The key is the ownership contract"] },
+        { "file": "libs/tw-cache/README.md", "sections": ["The key registry"] }
+      ]
+    },
+    {
+      "query": "the index rebuild was skipped because Docker is not running",
+      "expect": [
+        { "file": "docs/guides/workspace-automation.md", "sections": ["Guard 4 — a preflight that skips with a hint, not an error"] }
+      ]
+    },
+    {
+      "query": "see what is stored in the cache right now",
+      "expect": [
+        { "file": "docs/guides/debugging-the-cache.md", "sections": ["The 30-second version", "Seeing the sharing actually happen"] }
+      ]
+    },
+    {
+      "query": "do the services store their data in a real database",
+      "expect": [
+        { "file": "backend/products-service/README.md", "sections": ["Tech Stack"] },
+        { "file": "backend/users-service/README.md", "sections": ["Tech Stack"] }
+      ]
+    },
+    {
+      "query": "why don't the logger and the http client depend on each other",
+      "expect": [
+        { "file": "libs/README.md", "sections": ["The tracing libraries"] },
+        { "file": "libs/tw-tracing/README.md", "sections": ["@tw/tracing"] },
+        { "file": "docs/architecture/distributed-tracing.md", "sections": ["One place owns the contract"] }
+      ]
+    },
+    {
+      "query": "why not just keep a small cache inside each pod",
+      "expect": [
+        { "file": "docs/architecture/shared-cache.md", "sections": ["vs. a per-pod cache (or request-level memoisation)"] },
+        { "file": "libs/tw-cache/README.md", "sections": ["Scope"] }
+      ]
+    },
+    {
+      "query": "which frontend has the profile settings page",
+      "expect": [
+        { "file": "frontend/README.md", "sections": ["Projects"] },
+        { "file": "frontend/users-frontend/README.md", "sections": ["Responsibilities", "users-frontend"] }
+      ]
+    },
+    {
+      "query": "swap the index alias atomically",
+      "expect": [
+        { "file": "docs/architecture/docs-rag.md", "sections": ["The write-path operations", "The pattern"] }
+      ]
+    },
+    {
+      "query": "does every MCP tool make the agent more expensive",
+      "expect": [
+        { "file": ".ai/README.md", "sections": ["What each one costs the agent"] },
+        { "file": "mcp/README.md", "sections": ["Adding a tool"] }
+      ]
+    },
+    {
+      "query": "how do I describe a new business flow",
+      "expect": [
+        { "file": "docs/business/README.md", "sections": ["Writing a flow document"] }
+      ]
+    },
+    {
+      "query": "what does the process enforce with tools and what is only a convention",
+      "expect": [
+        { "file": "docs/sdlc/sdd-in-practice.md", "sections": ["10. What is actually enforced, versus what is written down"] }
+      ]
+    },
+    {
+      "query": "our team wants to try spec-driven development, what comes first",
+      "expect": [
+        { "file": "docs/sdlc/sdd-in-practice.md", "sections": ["12. If you want to try this"] }
+      ]
+    },
+    {
+      "query": "limit how many CPU threads the ingest takes",
+      "expect": [
+        { "file": "docs/architecture/docs-rag.md", "sections": ["Tuning knobs for constrained machines"] }
+      ]
+    },
+    {
+      "query": "should this ticket be a story or a task in Jira",
+      "expect": [
+        { "file": "docs/sdlc/01-origination.md", "sections": ["Which issue type"] }
+      ]
+    },
+    {
+      "query": "where do I put a script that everybody has to run during an incident",
+      "expect": [
+        { "file": "docs/incidents/README.md", "sections": ["Layout"] }
+      ]
+    },
+    {
+      "query": "what do the exit codes of the hooks mean",
+      "expect": [
+        { "file": "scripts/hooks/README.md", "sections": ["Agent Hooks", "Wiring them into another agent"] }
+      ]
+    },
+    {
+      "query": "what is the most useful part of a spec",
+      "expect": [
+        { "file": "docs/sdlc/sdd-in-practice.md", "sections": ["6. The highest-value section of a spec"] }
+      ]
+    },
+    {
+      "query": "who takes over after my merge request is merged",
+      "expect": [
+        { "file": "docs/sdlc/03-development.md", "sections": ["Hand-off"] },
+        { "file": "docs/sdlc/04-verification.md", "sections": ["Flow"] },
+        { "file": "docs/guides/sdlc-quickstart.md", "sections": ["6. Close the loop"] }
+      ]
+    },
+    {
+      "query": "how does the agent notice that the index is out of date after its edit",
+      "expect": [
+        { "file": "scripts/hooks/README.md", "sections": ["`docs-index-staleness.mjs` — PostToolUse(Edit|Write) · reports"] }
+      ]
+    },
+    {
+      "query": "what priority do I give a new ticket",
+      "expect": [
+        { "file": "docs/sdlc/01-origination.md", "sections": ["Fields at creation"] }
+      ]
+    },
+    {
+      "query": "call another service from a cron job",
+      "expect": [
+        { "file": "libs/tw-http-connector/README.md", "sections": ["The two connectors"] },
+        { "file": "libs/tw-tracing/README.md", "sections": ["Work with no inbound request"] },
+        { "file": "docs/architecture/distributed-tracing.md", "sections": ["4. The manual fallback"] }
+      ]
+    },
+    {
+      "query": "am I allowed to run Qdrant without any container",
+      "expect": [
+        { "file": "docs/guides/qdrant-runtimes.md", "sections": ["Running Qdrant without any container"] }
+      ]
+    },
+    {
+      "query": "I edited a doc but search still shows the old text",
+      "expect": [
+        { "file": "docs/guides/workspace-automation.md", "sections": ["5. What is still manual"] },
+        { "file": "docs/architecture/docs-rag.md", "sections": ["Known limitations"] }
+      ]
+    },
+    {
+      "query": "can the agent restart a failed pipeline job",
+      "expect": [
+        { "file": "mcp/README.md", "sections": ["GitLab Integration Tools"] }
+      ]
+    },
+    {
+      "query": "why is the trace id set in middleware instead of an interceptor",
+      "expect": [
+        { "file": "docs/architecture/distributed-tracing.md", "sections": ["Why middleware and not an interceptor"] },
+        { "file": "libs/tw-tracing/README.md", "sections": ["Why middleware, and not an interceptor"] }
+      ]
+    },
+    {
+      "query": "Invalidation removed 0 cache entries",
+      "expect": [
+        { "file": "docs/guides/debugging-the-cache.md", "sections": ["Reading the invalidation count"] }
+      ]
+    },
+    {
+      "query": "I clicked no on the MCP server approval, how do I get asked again",
+      "expect": [
+        { "file": "mcp/README.md", "sections": ["Claude Code, GitHub Copilot, Cursor"] },
+        { "file": "docs/guides/workspace-automation.md", "sections": ["Committed MCP configs — the approval prompt is the gate"] }
+      ]
+    },
+    {
+      "query": "what happens in the app when I stop the cache container",
+      "expect": [
+        { "file": "docs/guides/debugging-the-cache.md", "sections": ["The outage, on purpose"] },
+        { "file": "docs/architecture/shared-cache.md", "sections": ["The failure policy, per operation"] },
+        { "file": "libs/tw-cache/README.md", "sections": ["The failure policy"] }
+      ]
+    },
+    {
+      "query": "add trace ids to a new NestJS service",
+      "expect": [
+        { "file": "libs/tw-tracing/README.md", "sections": ["Seed the id — one line per service"] },
+        { "file": "libs/tw-logger/README.md", "sections": ["1. Import the modules"] },
+        { "file": "docs/architecture/distributed-tracing.md", "sections": ["What a developer has to do"] }
+      ]
+    },
+    {
+      "query": "what has to be in a spike write-up",
+      "expect": [
+        { "file": "docs/spikes/README.md", "sections": ["What a spike contains"] }
+      ]
+    },
+    {
+      "query": "check that Qdrant is up",
+      "expect": [
+        { "file": "docs/guides/qdrant-runtimes.md", "sections": ["Verifying, whichever you chose"] },
+        { "file": "docs/guides/docs-rag-operations.md", "sections": ["Is it healthy?"] }
+      ]
+    },
+    {
+      "query": "format of a case in docs-eval.json",
+      "expect": [
+        { "file": "docs/guides/docs-rag-evaluation.md", "sections": ["Writing the golden set"] }
+      ]
+    },
+    {
+      "query": "introduce a breaking change to an endpoint",
+      "expect": [
+        { "file": "docs/architecture/api-contracts.md", "sections": ["Versioning"] }
+      ]
+    },
+    {
+      "query": "add a rule for all agents",
+      "expect": [
+        { "file": ".ai/README.md", "sections": ["Adding a New Rule"] }
+      ]
+    },
+    {
+      "query": "does the business justification go into the spec or into Jira",
+      "expect": [
+        { "file": "docs/sdlc/01-origination.md", "sections": ["Intent: the tracker vs. the spec README"] }
+      ]
+    },
+    {
+      "query": "what does yarn setup do",
+      "expect": [
+        { "file": "scripts/README.md", "sections": ["setup-workspace.mjs", "Scripts"] },
+        { "file": "docs/guides/workspace-automation.md", "sections": ["Command reference"] }
+      ]
+    },
+    {
+      "query": "is this one repository or many",
+      "expect": [
+        { "file": "README.md", "sections": ["Team Workspace", "Workspace Structure"] }
+      ]
+    },
+    {
+      "query": "when do I need LoggerService instead of the request scoped one",
+      "expect": [
+        { "file": "libs/tw-logger/README.md", "sections": ["The two loggers"] },
+        { "file": "docs/architecture/distributed-tracing.md", "sections": ["4. The manual fallback", "Three precise limits of the automatic path"] }
       ]
     },
     {

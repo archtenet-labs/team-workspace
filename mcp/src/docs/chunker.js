@@ -1,5 +1,5 @@
 /**
- * Heading-aware markdown chunker for hybrid search ingestion.
+ * Heading-aware markdown chunker for docs search ingestion.
  *
  * Rules tuned for the workspace docs corpus (table- and identifier-heavy):
  *   - Split on markdown headings so each chunk has a clear topic.
@@ -9,7 +9,7 @@
  *   - Oversized sections sub-split on paragraph boundaries only.
  *   - The full heading path (H1 > H2 > H3) is attached to every chunk, so a
  *     short paragraph still carries its topic. The chunker only attaches it;
- *     passage.js puts it into the text that is embedded and keyword-indexed.
+ *     passage.js puts it into the text that is embedded.
  */
 
 const HEADING_RE = /^(#{1,6})\s+(.*\S)\s*$/;

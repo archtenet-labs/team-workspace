@@ -11,7 +11,7 @@
  * from a good one until you check what you expected to get.
  *
  * Run it on a schedule (monthly is a reasonable default) and after any change
- * to the corpus, the chunker, the tokenizer, or the model. Compare against the
+ * to the corpus, the chunker, the model, or the ranking. Compare against the
  * previous run — the trend matters far more than the absolute numbers, which
  * are only meaningful relative to your own corpus.
  *
@@ -33,16 +33,15 @@
 import { readFileSync, existsSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { Bm25, tokenize } from '../src/docs/bm25.js';
 import { chunkMarkdown } from '../src/docs/chunker.js';
 import { collectDocFiles, INDEXES } from '../src/docs/sources.js';
-import { embedQuery, EMBED_DIM } from '../src/docs/embedder.js';
+import { EMBED_DIM } from '../src/docs/embedder.js';
 import { DocsQdrant } from '../src/docs/qdrant.js';
 import { RECIPE } from '../src/docs/recipe.js';
+import { findSections } from '../src/docs/search.js';
 
 const MCP_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const WORKSPACE_ROOT = process.env.DOCS_RAG_WORKSPACE || join(MCP_ROOT, '..');
-const INDEX_DIR = process.env.DOCS_RAG_INDEX_DIR || join(MCP_ROOT, '.docs-index');
 const EVAL_PATH = process.env.DOCS_EVAL_SET || join(MCP_ROOT, 'docs-eval.json');
 const QDRANT_URL = process.env.QDRANT_URL || 'http://127.0.0.1:6333';
 const LIMIT = 5;
@@ -93,13 +92,8 @@ if (unknown.length > 0) {
 }
 
 // ── Open the indexes ────────────────────────────────────────────────────────
-const halves = new Map(); // tool -> { bm25, qdrant }
-for (const { tool, alias, bm25File } of indexes) {
-  const bm25Path = join(INDEX_DIR, bm25File);
-  if (!existsSync(bm25Path)) {
-    console.error(`${tool}: BM25 model not found at ${bm25Path}. Run: cd mcp && yarn docs:ingest`);
-    process.exit(2);
-  }
+const qdrantOf = new Map(); // tool -> its index
+for (const { tool, alias } of indexes) {
   const qdrant = new DocsQdrant({ url: QDRANT_URL, dim: EMBED_DIM, alias });
 
   // Scores of an index built with other settings say nothing about this code.
@@ -109,23 +103,20 @@ for (const { tool, alias, bm25File } of indexes) {
     console.error('Run: cd mcp && yarn docs:ingest');
     process.exit(2);
   }
-  halves.set(tool, { qdrant, bm25: Bm25.fromJSON(JSON.parse(readFileSync(bm25Path, 'utf8'))) });
+  qdrantOf.set(tool, qdrant);
 }
 
 // ── Run every case ──────────────────────────────────────────────────────────
 const results = [];
 
 for (const c of cases) {
-  const { bm25, qdrant } = halves.get(c.tool);
   const files = c.expect.map((e) => e.file);
   const t0 = Date.now();
-  const dense = await embedQuery(c.query);
-  const sparse = bm25.encodeQuery(tokenize(c.query));
-  const points = await qdrant.hybridSearch({ dense, sparse, limit: LIMIT });
+  const sections = await findSections(qdrantOf.get(c.tool), c.query, LIMIT);
   const ms = Date.now() - t0;
 
-  const paths = points.map((p) => p.payload.filePath);
-  const right = points.map((p) => answers(c.expect, p.payload));
+  const paths = sections.map((s) => s.filePath);
+  const right = sections.map((s) => answers(c.expect, s));
 
   results.push({
     query: c.query,
@@ -138,9 +129,8 @@ for (const c of cases) {
     // Distinct files in the top-5. A single file monopolising every slot means
     // the agent gets one document's view of the answer and no cross-reference.
     distinctFiles: new Set(paths).size,
-    lexicalTerms: sparse.indices.length,
     ms,
-    found: points.map((p, i) => ({ section: nameOf(p.payload), answers: right[i] })),
+    found: sections.map((s, i) => ({ section: nameOf(s), answers: right[i] })),
   });
 }
 
@@ -179,7 +169,9 @@ const passed = Object.entries(metrics).every(([tool, { section }]) => {
 });
 
 if (asJson) {
-  console.log(JSON.stringify({ timestamp: new Date().toISOString(), metrics, results }, null, 2));
+  // Wait for the write: process.exit() cuts off what a pipe has not taken yet.
+  const report = JSON.stringify({ timestamp: new Date().toISOString(), metrics, results }, null, 2);
+  await new Promise((written) => process.stdout.write(`${report}\n`, written));
   process.exit(passed ? 0 : 1);
 }
 
@@ -256,6 +248,6 @@ if (passed) {
   log('  3. Do the missed queries hit sections with vague headings? The heading path is');
   log('     part of the indexed text, so a heading that names the topic is the cheapest');
   log('     ranking fix available.');
-  log('  4. Only then consider chunk size, the model, or the tokenizer.');
+  log('  4. Only then consider chunk size, the ranking, or the model.');
 }
 process.exit(passed ? 0 : 1);

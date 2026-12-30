@@ -1,5 +1,5 @@
 /**
- * Which workspace files feed the two hybrid indexes: docs_search, for how things
+ * Which workspace files feed the two indexes: docs_search, for how things
  * work today, and find_work, for planned and past work.
  *
  * This is a DECLARATIVE corpus definition, deliberately hand-curated rather
@@ -52,8 +52,8 @@ const WORK_KINDS = {
 
 // Shared-backend packages whose READMEs carry context worth retrieving.
 // Hand-picked rather than globbed: most packages are thin wrappers whose
-// READMEs are one line of install instructions, and they add vocabulary noise
-// to BM25 without ever being the right answer.
+// READMEs are one line of install instructions, and they take result slots
+// without ever being the right answer.
 const COMMON_BACKEND_PACKAGES = [
   'exception-handler',
   'cache-manager',
@@ -163,13 +163,11 @@ export const INDEXES = {
     tool: 'docs_search',
     sources: SOURCES,
     alias: process.env.DOCS_RAG_COLLECTION || 'workspace_docs',
-    bm25File: 'bm25-model.json',
   },
   work: {
     tool: 'find_work',
     sources: WORK_SOURCES,
     alias: process.env.DOCS_RAG_WORK_COLLECTION || 'workspace_work',
-    bm25File: 'bm25-work-model.json',
   },
 };
 

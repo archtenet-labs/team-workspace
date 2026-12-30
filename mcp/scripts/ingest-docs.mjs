@@ -1,27 +1,27 @@
 #!/usr/bin/env node
 /**
- * Ingest the workspace knowledge base into Qdrant for hybrid search, one index
- * after the other (docs_search, then find_work):
- *   collect sources (see src/docs/sources.js) -> remove secrets -> chunk -> fit BM25
- *   -> embed (dense) -> upsert (dense + sparse)
+ * Ingest the workspace knowledge base into Qdrant, one index after the other
+ * (docs_search, then find_work):
+ *   collect sources (see src/docs/sources.js) -> remove secrets -> chunk -> embed
+ *   -> upsert
  *
- * A passage that has not changed keeps the vector it has in the live index, so a
+ * A passage that has not changed keeps the vectors it has in the live index, so a
  * run embeds only what is new. When the recipe changes (src/docs/recipe.js) no
- * vector can be kept, and the run embeds everything. `--full` does so on demand.
+ * vectors can be kept, and the run embeds everything. `--full` does so on demand.
  *
  * Paths are stored workspace-relative so results point at the real file.
  * Re-runnable: deterministic point ids mean re-ingestion upserts in place.
  * Run:  yarn docs:ingest
  */
 
-import { readFileSync, mkdirSync, writeFileSync } from 'fs';
+import { readFileSync } from 'fs';
 import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
 import { chunkMarkdown } from '../src/docs/chunker.js';
-import { Bm25, tokenize } from '../src/docs/bm25.js';
 import { embedPassages, EMBED_DIM } from '../src/docs/embedder.js';
+import { exactNames } from '../src/docs/names.js';
 import { passageText } from '../src/docs/passage.js';
-import { RECIPE, vectorsFor } from '../src/docs/recipe.js';
+import { passageHash, RECIPE, vectorsFor } from '../src/docs/recipe.js';
 import { redactSecrets } from '../src/docs/redact.js';
 import { DocsQdrant, pointId } from '../src/docs/qdrant.js';
 import { markIngestSuccess } from '../src/docs/ingest-state.js';
@@ -30,7 +30,6 @@ import { collectDocFiles, INDEXES } from '../src/docs/sources.js';
 const __dirname = dirname(fileURLToPath(import.meta.url));
 // mcp/scripts -> workspace root
 const WORKSPACE_ROOT = process.env.DOCS_RAG_WORKSPACE || join(__dirname, '..', '..');
-const INDEX_DIR = process.env.DOCS_RAG_INDEX_DIR || join(__dirname, '..', '.docs-index');
 const QDRANT_URL = process.env.QDRANT_URL || 'http://127.0.0.1:6333';
 // Points per write to Qdrant, and passages per progress line.
 const BATCH = 32;
@@ -57,34 +56,25 @@ async function ingest(index) {
   }
   console.log(`[ingest] ${index.tool}: ${files.length} files -> ${chunks.length} chunks`);
 
-  // Fit + persist the BM25 model (needed at query time).
-  const passages = chunks.map(passageText);
-  const tokensPerChunk = passages.map(tokenize);
-  const bm25 = new Bm25().fit(tokensPerChunk);
-  mkdirSync(INDEX_DIR, { recursive: true });
-  writeFileSync(join(INDEX_DIR, index.bm25File), JSON.stringify(bm25.toJSON()));
-  console.log(`[ingest] BM25 model saved (vocab ${bm25.vocab.size})`);
-
   // Create a new collection for this ingest run; search keeps querying the old
   // one via the alias until we atomically swap at the end (zero downtime).
   const qdrant = new DocsQdrant({ url: QDRANT_URL, dim: EMBED_DIM, alias: index.alias });
   // Clean up any collections leaked by previous failed runs before we start.
   await qdrant.sweepOrphans().catch(() => {});
-  const known = full ? new Map() : await qdrant.loadVectors(RECIPE);
+  if (!full) await qdrant.openForReuse(RECIPE);
   await qdrant.prepareNewCollection();
   let embedded = 0;
 
   try {
     for (let i = 0; i < chunks.length; i += BATCH) {
       const batch = chunks.slice(i, i + BATCH);
-      const dense = await vectorsFor(passages.slice(i, i + BATCH), known, embedPassages);
-      embedded += dense.embedded;
+      const passages = batch.map(passageText);
+      const known = await qdrant.reusableVectors(passages.map(passageHash));
+      const made = await vectorsFor(passages, known, embedPassages);
+      embedded += made.embedded;
       const points = batch.map((c, j) => ({
         id: pointId(`${c.filePath}#${c.headingPath}#${c.startLine}`),
-        vector: {
-          dense: dense.vectors[j],
-          lexical: bm25.encodeDocument(tokensPerChunk[i + j]),
-        },
+        vector: { tokens: made.vectors[j] },
         payload: {
           filePath: c.filePath,
           headingPath: c.headingPath,
@@ -92,7 +82,8 @@ async function ingest(index) {
           startLine: c.startLine,
           endLine: c.endLine,
           kind: c.kind,
-          hash: dense.hashes[j],
+          names: exactNames(passages[j]),
+          hash: made.hashes[j],
           recipe: RECIPE,
         },
       }));

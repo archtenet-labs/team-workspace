@@ -7,5 +7,5 @@ import { embedPassages } from '../src/docs/embedder.js';
 
 console.log('[model] warming up embedding model...');
 const t0 = Date.now();
-const [vec] = await embedPassages(['warm up']);
-console.log(`[model] ready in ${((Date.now() - t0) / 1000).toFixed(1)}s, dim=${vec.length}`);
+const [vectors] = await embedPassages(['warm up']);
+console.log(`[model] ready in ${((Date.now() - t0) / 1000).toFixed(1)}s, dim=${vectors[0].length}`);

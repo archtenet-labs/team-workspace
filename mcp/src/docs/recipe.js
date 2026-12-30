@@ -9,19 +9,18 @@
  */
 
 import { createHash } from 'crypto';
-import { DTYPE, EMBED_DIM, MODEL_ID, POOLING } from './embedder.js';
+import { DTYPE, EMBED_DIM, MODEL_ID, MODEL_REVISION } from './embedder.js';
 import { PASSAGE_FORMAT } from './passage.js';
 
-export const RECIPE = [MODEL_ID, DTYPE, EMBED_DIM, POOLING, PASSAGE_FORMAT].join(' | ');
+export const RECIPE = [MODEL_ID, MODEL_REVISION.slice(0, 8), DTYPE, EMBED_DIM, PASSAGE_FORMAT].join(' | ');
 
 export const passageHash = (passage) => createHash('sha256').update(passage).digest('hex');
 
 /**
- * One vector per passage, embedding only those that `known` has no vector for.
- * `known` maps a passage hash to its vector, and gains the new ones.
- *
- * Only the dense half works this way. BM25 weights depend on the whole corpus,
- * so they are fitted again on every run; that takes milliseconds.
+ * The vectors of every passage, embedding only those that `known` does not have.
+ * `known` maps a passage hash to its vectors, and gains the new ones. A passage's
+ * vectors depend on nothing but the passage, so this is safe for any part of the
+ * index, in any order.
  */
 export async function vectorsFor(passages, known, embed) {
   const hashes = passages.map(passageHash);

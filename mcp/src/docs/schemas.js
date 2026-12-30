@@ -26,11 +26,11 @@ export const docsSearchToolSchemas = [
   {
     name: 'docs_search',
     description:
-      'Hybrid semantic + keyword search over the Workspace knowledge base: team docs (docs/), ' +
+      'Search the Workspace knowledge base by meaning and by exact name: team docs (docs/), ' +
       'lib/infra READMEs, and other curated markdown ' +
       'across the workspace. Returns the most relevant sections as pointers (workspace-relative ' +
-      'file path, heading, line range, snippet, fused score) so you can then read the full file. ' +
-      'Combines dense embeddings (meaning) with BM25 (exact identifiers like role:workspace:team_lead). ' +
+      'file path, heading, line range, snippet, score) so you can then read the full file. ' +
+      'Ask in your own words, or give an exact name such as role:workspace:team_lead. ' +
       'Describes how things work now; plans and dated records are in find_work. ' +
       'Opt-in: only available when DOCS_SEARCH_ENABLED=true and the index has been built.',
     inputSchema: {
