@@ -4,6 +4,10 @@
  *   collect sources (see src/docs/sources.js) -> chunk -> fit BM25
  *   -> embed (dense) -> upsert (dense + sparse)
  *
+ * A passage that has not changed keeps the vector it has in the live index, so a
+ * run embeds only what is new. When the recipe changes (src/docs/recipe.js) no
+ * vector can be kept, and the run embeds everything. `--full` does so on demand.
+ *
  * Paths are stored workspace-relative so results point at the real file.
  * Re-runnable: deterministic point ids mean re-ingestion upserts in place.
  * Run:  yarn docs:ingest
@@ -16,6 +20,7 @@ import { chunkMarkdown } from '../src/docs/chunker.js';
 import { Bm25, tokenize } from '../src/docs/bm25.js';
 import { embedPassages, EMBED_DIM } from '../src/docs/embedder.js';
 import { passageText } from '../src/docs/passage.js';
+import { RECIPE, vectorsFor } from '../src/docs/recipe.js';
 import { DocsQdrant, pointId } from '../src/docs/qdrant.js';
 import { markIngestSuccess } from '../src/docs/ingest-state.js';
 import { collectDocFiles } from '../src/docs/sources.js';
@@ -27,6 +32,7 @@ const INDEX_DIR = process.env.DOCS_RAG_INDEX_DIR || join(__dirname, '..', '.docs
 const QDRANT_URL = process.env.QDRANT_URL || 'http://127.0.0.1:6333';
 // Points per write to Qdrant, and passages per progress line.
 const BATCH = 32;
+const full = process.argv.includes('--full');
 
 async function main() {
   const startedAt = Date.now();
@@ -52,16 +58,19 @@ async function main() {
   const qdrant = new DocsQdrant({ url: QDRANT_URL, dim: EMBED_DIM });
   // Clean up any collections leaked by previous failed runs before we start.
   await qdrant.sweepOrphans().catch(() => {});
+  const known = full ? new Map() : await qdrant.loadVectors(RECIPE);
   await qdrant.prepareNewCollection();
+  let embedded = 0;
 
   try {
     for (let i = 0; i < chunks.length; i += BATCH) {
       const batch = chunks.slice(i, i + BATCH);
-      const dense = await embedPassages(passages.slice(i, i + BATCH));
+      const dense = await vectorsFor(passages.slice(i, i + BATCH), known, embedPassages);
+      embedded += dense.embedded;
       const points = batch.map((c, j) => ({
         id: pointId(`${c.filePath}#${c.headingPath}#${c.startLine}`),
         vector: {
-          dense: dense[j],
+          dense: dense.vectors[j],
           lexical: bm25.encodeDocument(tokensPerChunk[i + j]),
         },
         payload: {
@@ -70,16 +79,15 @@ async function main() {
           text: c.text,
           startLine: c.startLine,
           endLine: c.endLine,
+          hash: dense.hashes[j],
+          recipe: RECIPE,
         },
       }));
       await qdrant.upsert(points);
       const done = Math.min(i + BATCH, chunks.length);
       const pct = Math.round((done / chunks.length) * 100);
       const elapsed = (Date.now() - startedAt) / 1000;
-      const eta = done > 0 ? Math.round((elapsed / done) * (chunks.length - done)) : 0;
-      console.log(
-        `[ingest] embedded ${done}/${chunks.length} chunks (${pct}%) — ${elapsed.toFixed(0)}s elapsed, ~${eta}s left`
-      );
+      console.log(`[ingest] ${done}/${chunks.length} chunks (${pct}%), ${embedded} embedded — ${elapsed.toFixed(0)}s elapsed`);
     }
 
     // Atomically swap the alias to point at the new collection; deletes the old.
@@ -91,7 +99,7 @@ async function main() {
   }
 
   const totalSec = ((Date.now() - startedAt) / 1000).toFixed(0);
-  console.log(`[ingest] done in ${totalSec}s`);
+  console.log(`[ingest] done in ${totalSec}s: ${embedded} chunks embedded, ${chunks.length - embedded} reused`);
   // Record the successful run so the daily auto-ingest scheduler skips for 24h.
   markIngestSuccess();
 }

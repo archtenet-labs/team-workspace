@@ -2,8 +2,8 @@
  * Startup wiring for the opt-in hybrid docs search:
  *   1. auto-start the local Qdrant container (if not already running)
  *   2. validate the index is actually present (Qdrant points + BM25 model)
- *   3. rebuild in the background if the index is missing/empty, or if the daily
- *      refresh is due
+ *   3. rebuild in the background if the index is missing/empty, if it was built
+ *      with other embedding settings, or if the daily refresh is due
  *
  * Validating eagerly on startup (instead of only trusting the daily timer)
  * means a wiped Qdrant volume is detected and rebuilt before the user hits the
@@ -21,6 +21,7 @@ import { ensureQdrantRunning } from './qdrant-runtime.js';
 import { shouldIngest, markIngestSuccess } from './ingest-state.js';
 import { DocsQdrant } from './qdrant.js';
 import { EMBED_DIM } from './embedder.js';
+import { RECIPE } from './recipe.js';
 import { logger } from '../utils/logger.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -52,29 +53,34 @@ export async function bootstrapDocsSearch(config) {
   }
 
   const reason = !healthy
-    ? 'index missing or empty (e.g. wiped Qdrant volume) — rebuilding now'
+    ? 'index missing, empty (e.g. wiped Qdrant volume) or built with other settings — rebuilding now'
     : 'daily refresh due — rebuilding in background';
   runIngestInBackground(url, reason);
 }
 
 /**
  * The index is healthy only if BOTH sides are present: the Qdrant alias points
- * at a non-empty collection AND the local BM25 model file exists. If either is
- * gone, search can't return correct results and we must rebuild.
+ * at a non-empty collection AND the local BM25 model file exists. Its vectors
+ * must also come from the recipe this code embeds queries with: after a change
+ * of model or pooling the old index still answers, and ranks at random.
  */
 async function isIndexHealthy(url) {
   const bm25Ok = existsSync(BM25_PATH);
   if (!bm25Ok) logger.warn(`[docs-rag] BM25 model missing at ${BM25_PATH}`);
 
   let qdrantOk = false;
+  let recipe = null;
   try {
-    qdrantOk = await new DocsQdrant({ url, dim: EMBED_DIM }).isIndexReady();
+    const qdrant = new DocsQdrant({ url, dim: EMBED_DIM });
+    qdrantOk = await qdrant.isIndexReady();
+    if (qdrantOk) recipe = await qdrant.liveRecipe();
   } catch (e) {
     logger.warn(`[docs-rag] Qdrant index health check failed: ${e.message}`);
   }
   if (!qdrantOk) logger.warn('[docs-rag] Qdrant index missing or empty');
+  else if (recipe !== RECIPE) logger.warn(`[docs-rag] Index built with "${recipe}", this code uses "${RECIPE}"`);
 
-  return bm25Ok && qdrantOk;
+  return bm25Ok && qdrantOk && recipe === RECIPE;
 }
 
 /**

@@ -85,6 +85,15 @@ export class DocsQdrant {
     }
   }
 
+  /** The recipe the live index was built with, or null if it has none (see recipe.js). */
+  async liveRecipe() {
+    const client = await this.connect();
+    const live = await this._resolveAlias(client);
+    if (!live) return null;
+    const { points } = await client.scroll(live, { limit: 1, with_payload: ['recipe'] });
+    return points[0]?.payload?.recipe ?? null;
+  }
+
   // ─── Ingest (blue-green via alias swap) ────────────────────────────────────
 
   /**
@@ -102,6 +111,27 @@ export class DocsQdrant {
     });
     logger.info(`[docs-rag] Created new collection "${this._ingestCollection}" (dim=${this.dim})`);
     return this._ingestCollection;
+  }
+
+  /** Vectors of the live index made with `recipe`, by passage hash, for reuse. */
+  async loadVectors(recipe) {
+    const vectors = new Map();
+    const client = await this.connect();
+    const live = await this._resolveAlias(client);
+    if (!live) return vectors;
+
+    let offset;
+    do {
+      const page = await withRetry(
+        () => client.scroll(live, { limit: 256, offset, with_payload: ['hash', 'recipe'], with_vector: ['dense'] }),
+        'scroll'
+      );
+      for (const { payload, vector } of page.points) {
+        if (payload?.recipe === recipe && payload.hash) vectors.set(payload.hash, vector.dense);
+      }
+      offset = page.next_page_offset;
+    } while (offset !== null && offset !== undefined);
+    return vectors;
   }
 
   /** Upsert points into the current ingest collection. */

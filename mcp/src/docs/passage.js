@@ -8,8 +8,12 @@
  * is easy to miss: every result still shows the heading.
  *
  * Everything that embeds or tokenizes a chunk goes through this function. The
- * payload keeps `text` and `headingPath` apart.
+ * payload keeps `text` and `headingPath` apart. PASSAGE_FORMAT names the format
+ * in the index (recipe.js): change both together, and the next ingest rebuilds
+ * every vector.
  */
+export const PASSAGE_FORMAT = 'heading path + text';
+
 export function passageText({ headingPath, text }) {
   return `${headingPath}\n\n${text}`;
 }

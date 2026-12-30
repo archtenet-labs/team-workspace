@@ -37,6 +37,7 @@ import { chunkMarkdown } from '../src/docs/chunker.js';
 import { collectDocFiles } from '../src/docs/sources.js';
 import { embedQuery, EMBED_DIM } from '../src/docs/embedder.js';
 import { DocsQdrant } from '../src/docs/qdrant.js';
+import { RECIPE } from '../src/docs/recipe.js';
 
 const MCP_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const WORKSPACE_ROOT = process.env.DOCS_RAG_WORKSPACE || join(MCP_ROOT, '..');
@@ -85,6 +86,14 @@ const unknown = cases.flatMap((c) =>
 );
 if (unknown.length > 0) {
   console.error(`${unknown.length} label(s) in ${EVAL_PATH} match no section:\n${unknown.join('\n')}`);
+  process.exit(2);
+}
+
+// Scores of an index built with other settings say nothing about this code.
+const recipe = await qdrant.liveRecipe();
+if (recipe !== RECIPE) {
+  console.error(`The index was built with "${recipe ?? 'unrecorded settings'}", this code uses "${RECIPE}".`);
+  console.error('Run: cd mcp && yarn docs:ingest');
   process.exit(2);
 }
 

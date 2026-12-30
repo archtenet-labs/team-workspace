@@ -18,9 +18,9 @@ import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
 import { logger } from '../utils/logger.js';
 
-const MODEL_ID = process.env.DOCS_RAG_MODEL || 'Snowflake/snowflake-arctic-embed-m-v1.5';
-const DTYPE = process.env.DOCS_RAG_DTYPE || 'q8';
-const POOLING = 'cls';
+export const MODEL_ID = process.env.DOCS_RAG_MODEL || 'Snowflake/snowflake-arctic-embed-m-v1.5';
+export const DTYPE = process.env.DOCS_RAG_DTYPE || 'q8';
+export const POOLING = 'cls';
 const QUERY_PREFIX = 'Represent this sentence for searching relevant passages: ';
 
 // Model cache is hardcoded to mcp/.cache (git-ignored, self-contained in the

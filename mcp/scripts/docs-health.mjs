@@ -19,6 +19,8 @@
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { DocsQdrant } from '../src/docs/qdrant.js';
+import { RECIPE } from '../src/docs/recipe.js';
 import { collectDocFiles } from '../src/docs/sources.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -97,6 +99,13 @@ async function main() {
       points = result?.points_count ?? 0;
       if (points > 0) ok(`${points} points in "${live}" (status: ${result?.status})`);
       else { bad(`Collection "${live}" has 0 points`); hint('cd mcp && yarn docs:ingest'); }
+
+      // Vectors made with other settings still return results, in no useful order.
+      const recipe = points > 0 ? await new DocsQdrant({ url: QDRANT_URL }).liveRecipe() : RECIPE;
+      if (recipe !== RECIPE) {
+        bad(`The index was built with "${recipe ?? 'unrecorded settings'}", this code uses "${RECIPE}"`);
+        hint('cd mcp && yarn docs:ingest');
+      }
     } catch (e) {
       bad(`Could not read collection "${live}": ${e.message}`);
     }
