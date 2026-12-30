@@ -15,7 +15,11 @@
  * previous run — the trend matters far more than the absolute numbers, which
  * are only meaningful relative to your own corpus.
  *
- * Golden set: mcp/docs-eval.json. Keep it small and real.
+ * Golden set: mcp/docs-eval.json. Every case names the SECTION that answers the
+ * question, not only the file. A result is a pointer into a file, so the right
+ * file with the wrong section still sends the reader to the wrong place, and a
+ * score that counts files calls that a success. Both scores are printed; the
+ * thresholds apply to the section score.
  *
  * Run:
  *   yarn docs:eval                 # summary + failures
@@ -29,10 +33,13 @@ import { readFileSync, existsSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Bm25, tokenize } from '../src/docs/bm25.js';
+import { chunkMarkdown } from '../src/docs/chunker.js';
+import { collectDocFiles } from '../src/docs/sources.js';
 import { embedQuery, EMBED_DIM } from '../src/docs/embedder.js';
 import { DocsQdrant } from '../src/docs/qdrant.js';
 
 const MCP_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+const WORKSPACE_ROOT = process.env.DOCS_RAG_WORKSPACE || join(MCP_ROOT, '..');
 const INDEX_DIR = process.env.DOCS_RAG_INDEX_DIR || join(MCP_ROOT, '.docs-index');
 const BM25_PATH = join(INDEX_DIR, 'bm25-model.json');
 const EVAL_PATH = process.env.DOCS_EVAL_SET || join(MCP_ROOT, 'docs-eval.json');
@@ -61,12 +68,33 @@ const qdrant = new DocsQdrant({ url: QDRANT_URL, dim: EMBED_DIM });
 
 const log = (m = '') => { if (!asJson) console.log(m); };
 
+/** A section is known by its own heading: the last one in the heading path. */
+const sectionKey = (file, heading) => `${file}#${heading}`;
+const keyOf = ({ filePath, headingPath }) => sectionKey(filePath, headingPath.split(' > ').pop());
+
+// ── Check the labels ────────────────────────────────────────────────────────
+// A renamed heading would turn its case into a permanent miss that looks like a
+// retrieval failure, so a label that matches nothing stops the run.
+const known = new Set(
+  collectDocFiles(WORKSPACE_ROOT).flatMap(({ abs, rel }) => chunkMarkdown(readFileSync(abs, 'utf8'), rel).map(keyOf))
+);
+const unknown = cases.flatMap((c) =>
+  c.expect.flatMap(({ file, sections }) =>
+    sections.filter((s) => !known.has(sectionKey(file, s))).map((s) => `  "${c.query}"\n     ${file} has no section "${s}"`)
+  )
+);
+if (unknown.length > 0) {
+  console.error(`${unknown.length} label(s) in ${EVAL_PATH} match no section:\n${unknown.join('\n')}`);
+  process.exit(2);
+}
+
 // ── Run every case ──────────────────────────────────────────────────────────
 const results = [];
 let totalMs = 0;
 
 for (const c of cases) {
-  const expect = Array.isArray(c.expect) ? c.expect : [c.expect];
+  const files = c.expect.map((e) => e.file);
+  const sections = new Set(c.expect.flatMap((e) => e.sections.map((s) => sectionKey(e.file, s))));
   const t0 = Date.now();
   const dense = await embedQuery(c.query);
   const sparse = bm25.encodeQuery(tokenize(c.query));
@@ -74,34 +102,41 @@ for (const c of cases) {
   totalMs += Date.now() - t0;
 
   const paths = points.map((p) => p.payload.filePath);
-  // Rank (1-based) of the first result from any expected file; 0 = not found.
-  const rank = paths.findIndex((p) => expect.includes(p)) + 1;
+  const found = points.map((p) => keyOf(p.payload));
 
   results.push({
     query: c.query,
     note: c.note,
-    expect,
-    rank,
+    expect: [...sections],
+    // Rank (1-based) of the first result that answers; 0 = not found.
+    rank: found.findIndex((k) => sections.has(k)) + 1,
+    fileRank: paths.findIndex((p) => files.includes(p)) + 1,
     // Distinct files in the top-5. A single file monopolising every slot means
     // the agent gets one document's view of the answer and no cross-reference.
     distinctFiles: new Set(paths).size,
     lexicalTerms: sparse.indices.length,
-    paths,
+    found,
   });
 }
 
 // ── Metrics ─────────────────────────────────────────────────────────────────
 const n = results.length || 1;
-const hit = (k) => results.filter((r) => r.rank > 0 && r.rank <= k).length / n;
+const score = (ranks) => {
+  const hit = (k) => ranks.filter((r) => r > 0 && r <= k).length / n;
+  return {
+    recallAt1: hit(1),
+    recallAt3: hit(3),
+    recallAt5: hit(5),
+    // Mean Reciprocal Rank: rewards ranking the right answer HIGH, not merely
+    // including it. A drop here with recall@5 flat is the classic signal that new
+    // documents are crowding the top of the list.
+    mrr: ranks.reduce((s, r) => s + (r > 0 ? 1 / r : 0), 0) / n,
+  };
+};
 const metrics = {
   cases: results.length,
-  recallAt1: hit(1),
-  recallAt3: hit(3),
-  recallAt5: hit(5),
-  // Mean Reciprocal Rank: rewards ranking the right answer HIGH, not merely
-  // including it. A drop here with recall@5 flat is the classic signal that new
-  // documents are crowding the top of the list.
-  mrr: results.reduce((s, r) => s + (r.rank > 0 ? 1 / r.rank : 0), 0) / n,
+  section: score(results.map((r) => r.rank)),
+  file: score(results.map((r) => r.fileRank)),
   avgDistinctFilesTop5: results.reduce((s, r) => s + r.distinctFiles, 0) / n,
   avgLatencyMs: Math.round(totalMs / n),
 };
@@ -121,7 +156,7 @@ if (verbose) {
     const mark = r.rank === 1 ? ' ✔ ' : r.rank > 0 ? ` ${r.rank}. ` : ' ✘ ';
     log(`${mark} "${r.query}"`);
     log(`     expect: ${r.expect.join(' | ')}`);
-    r.paths.forEach((p, i) => log(`     ${i + 1}. ${r.expect.includes(p) ? '→' : ' '} ${p}`));
+    r.found.forEach((k, i) => log(`     ${i + 1}. ${r.expect.includes(k) ? '→' : ' '} ${k}`));
     if (r.note) log(`     note: ${r.note}`);
     log('');
   }
@@ -131,11 +166,12 @@ const misses = results.filter((r) => r.rank === 0);
 const demoted = results.filter((r) => r.rank > 1);
 
 if (misses.length > 0) {
-  log(`MISSED — expected file absent from the top ${LIMIT} (${misses.length}):`);
+  log(`MISSED — no section that answers in the top ${LIMIT} (${misses.length}):`);
   for (const r of misses) {
     log(`  "${r.query}"`);
     log(`     expected: ${r.expect.join(' | ')}`);
-    log(`     got:      ${r.paths[0] ?? '(nothing)'}`);
+    log(`     got:      ${r.found[0] ?? '(nothing)'}`);
+    if (r.fileRank > 0) log(`     the right file is at rank ${r.fileRank}, with the wrong section`);
   }
   log('');
 }
@@ -146,11 +182,16 @@ if (!verbose && demoted.length > 0) {
   log('');
 }
 
-log('Metrics');
-log(`  recall@1   ${pct(metrics.recallAt1)}   (threshold ${pct(thresholds.recallAt1)})`);
-log(`  recall@3   ${pct(metrics.recallAt3)}`);
-log(`  recall@5   ${pct(metrics.recallAt5)}   (threshold ${pct(thresholds.recallAt5)})`);
-log(`  MRR        ${metrics.mrr.toFixed(3)}  (threshold ${thresholds.mrr.toFixed(2)})`);
+const row = (label, get, fmt, threshold) =>
+  log(`  ${label.padEnd(9)} ${fmt(get(metrics.section)).padStart(7)} ${fmt(get(metrics.file)).padStart(7)}` +
+    (threshold === undefined ? '' : `   (section threshold ${fmt(threshold)})`));
+const dec = (x) => x.toFixed(3);
+
+log('Metrics    section    file');
+row('recall@1', (m) => m.recallAt1, pct, thresholds.recallAt1);
+row('recall@3', (m) => m.recallAt3, pct);
+row('recall@5', (m) => m.recallAt5, pct, thresholds.recallAt5);
+row('MRR', (m) => m.mrr, dec, thresholds.mrr);
 log(`  distinct files in top-${LIMIT}, avg  ${metrics.avgDistinctFilesTop5.toFixed(1)}`);
 log(`  latency, avg  ${metrics.avgLatencyMs} ms`);
 log('');
@@ -175,6 +216,8 @@ if (passed) {
 }
 process.exit(passed ? 0 : 1);
 
-function metricsPass(m) {
-  return m.recallAt1 >= thresholds.recallAt1 && m.recallAt5 >= thresholds.recallAt5 && m.mrr >= thresholds.mrr;
+function metricsPass({ section }) {
+  return (
+    section.recallAt1 >= thresholds.recallAt1 && section.recallAt5 >= thresholds.recallAt5 && section.mrr >= thresholds.mrr
+  );
 }
