@@ -5,6 +5,11 @@
  * instruction prefix on the QUERY only (not passages); with normalize:true the
  * vectors are unit length so cosine similarity is a dot product.
  *
+ * Pooling is part of the model, not a preference: Arctic is trained so that the
+ * first ([CLS]) token's vector stands for the whole text. Averaging the token
+ * vectors instead raises no error; it gives vectors the model was never trained
+ * to compare. Check the model card before changing DOCS_RAG_MODEL.
+ *
  * NOTE: `@huggingface/transformers` v3 selects quantization via `dtype`
  * (e.g. 'q8', 'fp32') — NOT the v2 `{ quantized: true }` option.
  */
@@ -15,6 +20,7 @@ import { logger } from '../utils/logger.js';
 
 const MODEL_ID = process.env.DOCS_RAG_MODEL || 'Snowflake/snowflake-arctic-embed-m-v1.5';
 const DTYPE = process.env.DOCS_RAG_DTYPE || 'q8';
+const POOLING = 'cls';
 const QUERY_PREFIX = 'Represent this sentence for searching relevant passages: ';
 
 // Model cache is hardcoded to mcp/.cache (git-ignored, self-contained in the
@@ -62,13 +68,13 @@ async function getExtractor() {
 /** Embed an array of passage texts -> array of number[] (one dense vector each). */
 export async function embedPassages(texts) {
   const extractor = await getExtractor();
-  const output = await extractor(texts, { pooling: 'mean', normalize: true });
+  const output = await extractor(texts, { pooling: POOLING, normalize: true });
   return output.tolist();
 }
 
 /** Embed a single query, with the retrieval instruction prefix. */
 export async function embedQuery(text) {
   const extractor = await getExtractor();
-  const output = await extractor([QUERY_PREFIX + text], { pooling: 'mean', normalize: true });
+  const output = await extractor([QUERY_PREFIX + text], { pooling: POOLING, normalize: true });
   return output.tolist()[0];
 }
