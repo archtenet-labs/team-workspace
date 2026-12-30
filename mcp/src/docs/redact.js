@@ -2,7 +2,7 @@
  * Removes secrets from a document before anything is indexed.
  *
  * A token pasted into a doc is one mistake; the index would copy it into the
- * keyword vocabulary, the vector store and the snippets an agent receives. This
+ * stored names, the vector store and the snippets an agent receives. This
  * is a net under the hook that keeps secrets out of commits
  * (scripts/hooks/guard-secrets.mjs), not a replacement for rotating the token.
  *

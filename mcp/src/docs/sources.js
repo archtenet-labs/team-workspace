@@ -157,7 +157,7 @@ export const WORK_SOURCES = Object.entries(WORK_KINDS).map(([dir, kind]) => ({
   kind,
 }));
 
-/** The two indexes: the tool that searches each, its files, and where its two halves are stored. */
+/** The two indexes: the tool that searches each, its files, and its Qdrant collection. */
 export const INDEXES = {
   docs: {
     tool: 'docs_search',

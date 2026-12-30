@@ -95,11 +95,11 @@ be found:
 - **Headings are chunk boundaries.** Every chunk carries its full heading path
   (`H1 > H2 > H3`) into its embedding, so a descriptive heading does more for
   retrieval than any amount of keyword stuffing in the body.
-- **One topic per section.** A section covering three things embeds as the
-  average of three things and ranks first for none of them.
-- **Spell out identifiers you want found.** The keyword half indexes
-  `role:workspace:team_lead` as a whole token *and* as its parts. Mentioning the
-  real value once beats describing it.
+- **One topic per section.** A result is one section. A section covering three
+  things makes the agent read all three to get at one.
+- **Spell out identifiers you want found.** `role:workspace:team_lead` is stored
+  as an exact name, and a question that holds a rare name gets the passages with
+  that name first. Mentioning the real value once beats describing it.
 - **Tables and code blocks are never split**, so a table is a safe way to carry
   dense factual content — it always retrieves whole.
 - **Date anything that expires.** A spike or an incident carries its date in the
