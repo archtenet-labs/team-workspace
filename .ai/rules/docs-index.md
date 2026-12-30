@@ -11,7 +11,7 @@ mode here.
 
 ## The three navigation tools
 
-- **`docs_search`** — the primary tool, for how things work **now**. Hybrid semantic + keyword search across the curated
+- **`docs_search`** — the primary tool, for how things work **now**. Search by meaning and by exact name across the curated
   corpus. Works for concrete questions (*"how does the checkout flow handle a failed
   payment?"*) as well as exact tokens (an env var, a header name, a role value). Usually one
   call to the answer.

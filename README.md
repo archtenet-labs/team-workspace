@@ -127,7 +127,7 @@ yarn gitops:validate     # do all three overlays still build?
     - [API Contracts](./docs/architecture/api-contracts.md) — Shared API conventions
     - [Distributed Tracing](./docs/architecture/distributed-tracing.md) — One header, one log field, no tracing stack
     - [Shared Cache](./docs/architecture/shared-cache.md) — One cache server, three roles, failure policy per operation
-    - [Hybrid RAG over the Team Documentation](./docs/architecture/docs-rag.md) — How the agent searches these docs
+    - [RAG over the Team Documentation](./docs/architecture/docs-rag.md) — How the agent searches these docs
   - [Incidents](./docs/incidents/README.md) — Security and production incidents: what happened, whether it reached us, what to run
   - [Release runbooks](./docs/release/README.md) — One-off operations that have to happen inside a deployment window
   - [Spikes](./docs/spikes/README.md) — Investigations and audits: a question, a verdict, and when the verdict expires
@@ -181,7 +181,7 @@ Refer to each project's own README for detailed instructions.
 
 ## Setting Up the Developer Tools (MCP Server)
 
-The workspace includes a custom Model Context Protocol (MCP) server under `./mcp` that integrates with GitLab, Jira, Grafana, MongoDB, and provides hybrid local documentation search.
+The workspace includes a custom Model Context Protocol (MCP) server under `./mcp` that integrates with GitLab, Jira, Grafana, MongoDB, and searches the documentation locally.
 
 To set up the MCP server:
 
@@ -212,7 +212,7 @@ To set up the MCP server:
    The per-agent table — rules pointer, skill wrapper, MCP config — is in
    [`.ai/README.md`](./.ai/README.md#rules-and-skills--one-source-generated-wrappers); exact
    config locations are in [Connecting to AI Agents](./mcp/README.md#connecting-to-ai-agents).
-4. **(Optional) Enable Hybrid Docs Search**:
+4. **(Optional) Enable Docs Search**:
    - Start Docker Desktop or the local daemon.
    - In your `.env`, set `DOCS_SEARCH_ENABLED=true` and `QDRANT_ENGINE='docker'`.
    - Reconnect the server; it spins up Qdrant and indexes your files automatically.
@@ -272,7 +272,7 @@ can answer questions about it. Three layers, each usable without the ones below:
 | --- | --- | --- |
 | **Structured docs** — `docs/`, service READMEs | Written knowledge in predictable places, with headings that mean something | nothing |
 | **`docs_map`** (MCP tool) | A table of contents of `docs/`: every file → sections → line ranges | nothing |
-| **`docs_search`** and **`find_work`** (MCP tools, opt-in) | Hybrid semantic + keyword retrieval: the first over how things work now, the second over plans and past work | Qdrant + a local embedding model |
+| **`docs_search`** and **`find_work`** (MCP tools, opt-in) | Search by meaning and by exact name: the first over how things work now, the second over plans and past work | Qdrant + a local embedding model |
 
 All three tools return **pointers, not prose** — file path, heading path, line range,
 snippet. None answers the question; they locate the section, and the agent
@@ -298,7 +298,7 @@ yarn docs:eval               # does it still return good answers? (run monthly)
 yarn docs:ingest             # rebuild after editing docs locally
 ```
 
-- **How it works and why:** [Hybrid RAG over the Team Documentation](./docs/architecture/docs-rag.md)
+- **How it works and why:** [RAG over the Team Documentation](./docs/architecture/docs-rag.md)
 - **What to keep out of the index:** [Corpus hygiene](./docs/architecture/docs-rag.md#the-corpus--declared-not-discovered)
 - **What keeps it current:** [Workspace Automation](./docs/guides/workspace-automation.md)
 - **Keeping it accurate as it grows:** [Evaluating Retrieval Quality](./docs/guides/docs-rag-evaluation.md)

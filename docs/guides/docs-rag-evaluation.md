@@ -54,7 +54,7 @@ for what to keep out and why.
 | **Monthly** | The default cadence. Frequent enough to catch a trend, rare enough that nobody resents it. |
 | **After the corpus grows noticeably** | A new repo, a new docs directory, a `depth` rule that started matching more than you expected. |
 | **After editing `sources.js`** | Always. This is the change most likely to move the numbers. |
-| **After changing the chunker, tokenizer, or model** | These change ranking globally, and the effect is not predictable by reading the diff. |
+| **After changing the chunker, the ranking, or the model** | These change ranking globally, and the effect is not predictable by reading the diff. |
 | **When someone reports a bad result** | Reproduce it, then add it as a case so it can never regress unnoticed. |
 
 Adjust the cadence to your growth rate: a corpus that gains a handful of files a
@@ -79,7 +79,7 @@ Each tool is scored on its own, against its own thresholds.
 | **recall@5** | Fraction where it appeared in the top 5 at all | Falling here means content is genuinely missing or unfindable, not merely demoted. |
 | **MRR** | Mean reciprocal rank — rewards ranking high, not merely including | **The key trend metric.** |
 | **distinct files in top-5** | How many different documents the results span | Very low = one document monopolises every slot; very high = nothing is confidently relevant. |
-| **latency** | Embed + fuse, per query | Should stay flat. It is not the thing that degrades. |
+| **latency** | Embed + search, per query | Should stay flat. It is not the thing that degrades. |
 
 **The pattern to watch for is MRR falling while recall@5 stays flat.** That is
 the signature of a crowding corpus: the right answer is still there, just pushed
@@ -90,8 +90,8 @@ Absolute numbers mean little across teams — they depend entirely on your corpu
 and how you wrote your cases. **The trend over months is the signal.** Record
 each run.
 
-> **Small sets are noisy — read them accordingly.** With 80 cases, one query
-> moving between rank 1 and rank 2 shifts recall@1 by about 1 point and MRR by less than 0.01.
+> **Small sets are noisy — read them accordingly.** With 50 cases, one query
+> moving between rank 1 and rank 2 shifts recall@1 by 2 points and MRR by 0.01.
 > Editing a single document can do it. So a one-run wobble is not a regression:
 > look for a **consistent direction across three or more runs**, and treat a
 > single bad month as a prompt to look, not a verdict. Enlarging the set reduces
@@ -111,7 +111,7 @@ The set lives in [`mcp/docs-eval.json`](../../mcp/docs-eval.json).
 ```jsonc
 {
   "thresholds": {
-    "docs_search": { "recallAt1": 0.55, "recallAt5": 0.8, "mrr": 0.65 }
+    "docs_search": { "recallAt1": 0.62, "recallAt5": 0.88, "mrr": 0.73 }
   },
   "cases": [
     {
@@ -143,15 +143,15 @@ Principles that keep the set useful:
 
 - **Real questions only.** Write what a teammate actually asked in chat, not
   what you imagine someone might type. Invented queries measure your imagination.
-- **Small.** 30–80 cases you genuinely care about beat 200 synthetic ones. A set
-  nobody maintains is worse than none, because its green result is misleading.
+- **Small.** 30–80 cases you genuinely care about are enough to watch a trend. A set
+  nobody maintains is worse than none, because its green result is misleading. This one
+  has more only because it was used to [choose a model](#worked-example-choosing-the-model).
 - **Label before you search.** Read the documents and write down the answering sections
   first. Labels written with the results on the screen describe what the search already
   finds. Have somebody else check a sample of them.
-- **Cover both halves.** Include conceptual questions (dense retrieval) *and*
-  bare identifiers like `WS_SETUP_ACTIVE` (lexical retrieval). A set of only
-  prose questions will not notice the day the tokenizer stops preserving your
-  identifier punctuation.
+- **Cover questions and names.** Include conceptual questions *and* bare identifiers like
+  `WS_SETUP_ACTIVE`. A set of only prose questions will not notice the day exact names stop
+  being found.
 - **Add a case for every reported failure.** This is how the set stays honest
   about *your* corpus rather than about retrieval in the abstract, and it is the
   only mechanism that stops the same complaint recurring.
@@ -177,16 +177,16 @@ fixes are much cheaper:
    between them, so neither wins. This is the most common cause of a single case
    regressing while everything else holds.
 3. **Check the headings of the missed sections.** The heading path is part of the
-   text that both halves index, so a heading that names the topic is the
+   text that is indexed, so a heading that names the topic is the
    cheapest ranking fix available — often a one-line change.
-4. **Only then** consider chunk size, the embedding model, or the tokenizer.
+4. **Only then** consider chunk size, the ranking, or the embedding model.
    These are global changes with unpredictable effects: measure them on the whole
    set, never on the one query that made you look.
 
 ### Two worked examples
 
 Both are from building this workspace, and in both the fix was **content, not
-retrieval**. The third, below, was the opposite.
+retrieval**. The two after them were the opposite.
 
 **1. A section with the wrong heading.** *"What stops two ingests running at the
 same time"* did not surface the ingest lock. The lock was documented — inside a
@@ -212,33 +212,62 @@ stored the path for display and embedded the body alone. For the search, a parag
 under *Checkout Flow > Idempotency* was a paragraph about some header.
 
 Nothing pointed at it. Search answered, health was green, and this evaluation scored
-well, because at that time it counted files:
+well, because at that time it counted files. A second mistake was as quiet: the model's
+card says to use the vector of its first token, and the code averaged all of them.
 
-| 80 questions, 767 passages | Before | Headings indexed | The model's own pooling too |
-|---|---|---|---|
-| The right section in the top 5 | 62 | 67 | 71 |
-| The right section first | 41 | 46 | 47 |
-| MRR, by section | 0.612 | 0.679 | 0.699 |
+Fixing both took a few lines. On 82 questions that no change was chosen with:
 
-*Measured in December 2026. Of the 80 questions, 30 were written after the change, with
-their labels set before any search. On those alone the top 5 went from 22 to 27.*
+| 82 questions, 767 passages | Before | Headings indexed, the model used as its card says |
+|---|---|---|
+| The right section first | 33 | 42 |
+| The right section in the top 5 | 60 | 70 |
+| MRR, by section | 0.533 | 0.647 |
 
-The questions with no right section in the top 5 fell from 18 to 9. Embedding each
-passage on its own, the last change, moved only three ranks and made a full ingest
-more than twice as fast. With it, 28 questions rank better than before and 8 rank worse, and all
-of it cost a few lines. Three things are worth taking from it:
+*Measured in December 2026. 23 questions rank better than before, 5 worse.*
+
+Two things are worth taking from it:
 
 - **A score by file would have hidden all of it.** On the first 50 questions the right
   *file* was in the top 5 for 47 before and 48 after. Measure the thing the reader uses.
   Here that is the section, because the agent opens the lines it is given.
 - **Read what is embedded, not what the design says is embedded.** Print one passage
   exactly as the model receives it. It takes a minute, and no metric replaces it.
-- **Keep some questions back.** A reranker was tried next, in nine settings. The best one
-  took the right section first from 32 to 36 of the first 50 questions, and from 16 down
-  to 13 of the 30 new ones. The best of nine is partly luck, and only questions that
-  played no part in the choice can show it. Another of the nine, its order fused with the
-  hybrid one, did better on both sets. It was noticed only afterwards, so it needs new
-  questions before anyone relies on it.
+
+### Worked example: choosing the model
+
+With the mistakes gone, the question was how much better this search could get. About 340
+variants were measured: the size and text of a passage, the weight of keywords, several ways
+to join two rankings, three rerankers and fourteen embedding models, all small enough for a
+laptop.
+
+| The same 82 questions | Fixed, as above | One vector per token (LateOn) | LateOn and a second model |
+|---|---|---|---|
+| The right section first | 42 | 59 | 66 |
+| The right section in the top 5 | 70 | 75 | 76 |
+| MRR, by section | 0.647 | 0.801 | 0.859 |
+| Memory after the first search | 0.3 GB | 0.5 GB | 0.9 GB |
+
+*The keyword index is part of the first column only.*
+
+Tuning what was there moved little. Changing how a question is compared with a passage moved
+a lot: [one vector per token](../architecture/docs-rag.md#3-one-vector-per-token--late-interaction)
+instead of one per passage. The second model gives the best order, and it is not used here. The
+answer is in the top five almost as often without it, and every agent session would hold it
+in memory.
+
+**How to choose without fooling yourself** matters more than the result, because yours will
+differ:
+
+- **Lock some questions away.** 122 questions were written with their answers before any
+  search saw them, and 82 of them were not looked at until the end. The best of 340 variants
+  is partly luck, and only questions that played no part in the choice can show how much.
+  On the first 50 questions one reranker looked like a clear win. On the next 30 it lost.
+- **Write down the rule before the last run:** what has to be better, by how much, for the
+  more expensive option to win. Then run the locked questions once.
+- **Count questions, not only averages.** "32 better, 9 worse" says more about whether a
+  difference is real than two numbers with three decimals.
+- **Look at one passage all the way through.** The model's tokenizer cut every long
+  passage at 299 tokens and said nothing. Every score still looked fine.
 
 ### The crowding effect, observed
 
@@ -266,8 +295,8 @@ Which requires measuring.
 
 ## Investigating a single case
 
-`docs:eval` tells you *that* something regressed. `docs:query --explain` tells
-you *why*, by scoring the two halves separately:
+`docs:eval` tells you *that* something regressed. `docs:query --explain` shows the list the
+agent gets, and which results are first because they hold an exact name:
 
 ```bash
 yarn docs:query --limit 10 --explain "what stops two ingests running at the same time"
@@ -275,10 +304,10 @@ yarn docs:query --limit 10 --explain "what stops two ingests running at the same
 
 | What you see | What it means |
 |---|---|
-| Only the **dense** half ranks it | The identifier never entered the BM25 vocabulary — check `tokenize()` |
-| Only the **lexical** half ranks it | The chunk lacks the vocabulary of the question — the doc needs a sentence a human would search for |
-| Neither half ranks it | Not in the corpus, or the index is stale |
-| Both rank it, but something else wins | A competing document — usually the one that should not be indexed |
+| The right section is just below the top 5 | A competing document — usually the one that should not be indexed, or a vague heading |
+| It is far down, with a clearly lower score | The section lacks the vocabulary of the question — the doc needs a sentence a human would search for |
+| It is not there at all | Not in the corpus, or the index is stale |
+| A name in the question is held by no passage | The docs don't mention it, or write it another way |
 
 ---
 

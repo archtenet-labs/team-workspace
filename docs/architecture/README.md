@@ -15,8 +15,8 @@ guidelines.
 - [Shared Cache](./shared-cache.md) — One cache server, three roles (owner,
   consumer, operator), a failure policy per operation, and the work queue and
   batch lock built on the same primitives.
-- [Hybrid RAG over the Team Documentation](./docs-rag.md) — How the workspace
-  makes its own docs searchable by an AI agent: hybrid dense + BM25 retrieval,
+- [RAG over the Team Documentation](./docs-rag.md) — How the workspace
+  makes its own docs searchable by an AI agent: retrieval word by word, exact names,
   blue-green index rebuilds, and the reliability engineering around them.
 
 ## Related guides

@@ -3,7 +3,7 @@
 How the workspace keeps itself — and the AI agent's search index — current
 without anyone remembering to do it.
 
-Related: [Hybrid RAG design](../architecture/docs-rag.md) ·
+Related: [RAG design](../architecture/docs-rag.md) ·
 [Docs Search Operations](./docs-rag-operations.md) ·
 [Evaluating Retrieval Quality](./docs-rag-evaluation.md)
 
@@ -18,7 +18,7 @@ Related: [Hybrid RAG design](../architecture/docs-rag.md) ·
 
 | Trigger | Fires when | Blocking? | Guard |
 |---|---|---|---|
-| **1. Startup self-heal** (`mcp/src/docs/bootstrap.js`) | MCP server starts and the index is missing/empty | no — background child | health check on both halves |
+| **1. Startup self-heal** (`mcp/src/docs/bootstrap.js`) | MCP server starts and the index is missing/empty | no — background child | health check of the index |
 | **2. Daily staleness** (`bootstrap.js` + `ingest-state.js`) | MCP server starts and last success > 24 h | no — background child | marker file, success-only |
 | **3. Git `post-merge` / `post-rewrite`** | `git pull` brought docs markdown | no — detached process | `docs-ingest.lock`, `WS_SETUP_ACTIVE` |
 | **4. Daily workspace setup** (`folderOpen` task) | first folder open of the day, if any repo's markdown changed | yes, within setup | date marker, `--docs-if-changed` |
@@ -47,12 +47,9 @@ Without the health check, the tool returns *zero results with a success-shaped
 response* until tomorrow — the exact silent failure the whole design exists to
 avoid.
 
-Health means **both** halves are present, because either one alone produces
-wrong answers rather than errors:
-
-- the Qdrant alias resolves to a collection with `points_count > 0`, made with the model
-  and settings this code uses;
-- the local BM25 model file exists.
+Health means that the Qdrant alias resolves to a collection with `points_count > 0`, made
+with the model and settings this code uses. An index made with other settings can answer, and
+answers wrongly.
 
 `isIndexReady()` is specifically *not* a ping. An alias pointing at the empty
 bootstrap collection is "reachable" and completely useless.
@@ -391,10 +388,9 @@ yarn docs:ingest
 ```
 
 This is a conscious trade: a watcher would either debounce into minute-long
-delays anyway or thrash a multi-minute CPU job on every keystroke. Incremental
-single-file reindexing is the real fix, and it is blocked on BM25 being
-corpus-wide — you cannot re-embed one chunk without refitting IDF across the
-corpus, or accepting that the vocabulary drifts out of sync.
+delays anyway or thrash a CPU job on every keystroke. Updating one file in the live
+index is the real fix, and nothing in the index stands in its way: no passage depends on
+another. It is not built, because a rebuild after a small edit already takes seconds.
 
 ---
 

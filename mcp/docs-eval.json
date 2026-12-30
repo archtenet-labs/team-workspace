@@ -20,41 +20,56 @@
     },
     {
       "measuredOn": "2026-12-30",
-      "what": "80 docs_search cases, before the heading path was in the indexed text.",
+      "what": "202 cases on the documents of that day. The search as it was: embeddings and keywords, the heading path not indexed.",
       "corpus": {
         "files": 52,
         "chunks": 767
       },
-      "cases": 80,
+      "cases": 202,
       "section": {
-        "recallAt1": 0.513,
-        "recallAt3": 0.675,
-        "recallAt5": 0.775,
-        "mrr": 0.612
+        "recallAt1": 0.45,
+        "recallAt3": 0.668,
+        "recallAt5": 0.767,
+        "mrr": 0.574
       }
     },
     {
       "measuredOn": "2026-12-30",
-      "what": "The same documents and cases with the heading path indexed, the model's own pooling, and each passage embedded alone. The last 30 cases were written after the change.",
+      "what": "The same documents and cases, with the heading path indexed and the model used as its card says.",
       "corpus": {
         "files": 52,
         "chunks": 767
       },
-      "cases": 80,
+      "cases": 202,
       "section": {
-        "recallAt1": 0.6,
-        "recallAt3": 0.775,
-        "recallAt5": 0.888,
-        "mrr": 0.707
+        "recallAt1": 0.54,
+        "recallAt3": 0.787,
+        "recallAt5": 0.866,
+        "mrr": 0.667
+      }
+    },
+    {
+      "measuredOn": "2026-12-30",
+      "what": "The same documents and cases, with one vector per token, no keywords, and one result per section.",
+      "corpus": {
+        "files": 52,
+        "chunks": 767
+      },
+      "cases": 202,
+      "section": {
+        "recallAt1": 0.703,
+        "recallAt3": 0.906,
+        "recallAt5": 0.941,
+        "mrr": 0.804
       }
     }
   ],
-  "$noise": "Compare the trend across runs, not absolute values. With 202 docs_search cases one query moving rank shifts recall@1 by 0.49504950495049505 points and MRR by up to 0.00, so look for a consistent direction before concluding anything. find_work has 10 cases over a handful of example files: they check that it works, not how good it is.",
+  "$noise": "Compare the trend across runs, not absolute values. With 201 docs_search cases one query moving rank shifts recall@1 by about 0.5 points and MRR by up to 0.005, so look for a consistent direction before concluding anything. find_work has 10 cases over a handful of example files: they check that it works, not how good it is.",
   "thresholds": {
     "docs_search": {
-      "recallAt1": 0.55,
-      "recallAt5": 0.8,
-      "mrr": 0.65
+      "recallAt1": 0.62,
+      "recallAt5": 0.88,
+      "mrr": 0.73
     },
     "find_work": {
       "recallAt1": 0.6,
@@ -90,9 +105,9 @@
       ]
     },
     {
-      "query": "why hybrid search instead of embeddings alone",
+      "query": "why is there no keyword index next to the embeddings",
       "expect": [
-        { "file": "docs/architecture/docs-rag.md", "sections": ["Why hybrid, and why small", "5. The hybrid query — RRF fusion, server-side"] }
+        { "file": "docs/architecture/docs-rag.md", "sections": ["Why one small model, and no keyword index", "Exact names"] }
       ]
     },
     {
@@ -746,12 +761,6 @@
         { "file": "infra/README.md", "sections": ["Observability"] },
         { "file": "docs/architecture/distributed-tracing.md", "sections": ["From stdout to an answer", "What is actually true"] },
         { "file": "infra/git-ops/README.md", "sections": ["Required environment for tracing"] }
-      ]
-    },
-    {
-      "query": "can Qdrant rank by keywords on its own",
-      "expect": [
-        { "file": "docs/architecture/docs-rag.md", "sections": ["3. Sparse BM25 — the keyword half, in-house"] }
       ]
     },
     {

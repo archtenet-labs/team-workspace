@@ -4,14 +4,14 @@ Diagnosing and repairing the two search indexes: `docs_search` (how things work 
 `find_work` (plans and past work). One ingest builds both, and every command here covers
 both.
 
-Related: [Hybrid RAG design](../architecture/docs-rag.md) ·
+Related: [RAG design](../architecture/docs-rag.md) ·
 [Workspace Automation](./workspace-automation.md) ·
 [Evaluating Retrieval Quality](./docs-rag-evaluation.md) ·
 [Running Qdrant](./qdrant-runtimes.md)
 
 > **The premise of this page.** Every failure mode in this system is *silent*.
-> A wiped volume, an alias pointing at an empty collection, a BM25 model from a
-> different corpus version — none of them throw. The search tools keep returning
+> A wiped volume, an alias pointing at an empty collection, an index nobody has
+> rebuilt for a month — none of them throw. The search tools keep returning
 > well-formed responses with fewer or zero results, and the agent answers from
 > what it got. Nothing here is about handling errors; it is about **detecting
 > wrong answers on purpose**.
@@ -20,15 +20,14 @@ Related: [Hybrid RAG design](../architecture/docs-rag.md) ·
 
 ## Is it healthy?
 
-One command, which checks the halves in the order that isolates a fault:
+One command, which checks the parts in the order that isolates a fault:
 
 ```bash
 yarn docs:health
 ```
 
 It reports whether Qdrant is reachable, then for each index: alias resolves →
-collection has points, made with the settings this code uses → BM25 model present and
-non-empty → orphan collections, and last when the ingest last succeeded. An index whose
+collection has points, made with the settings this code uses → orphan collections, and last when the ingest last succeeded. An index whose
 corpus has no files yet counts as healthy. Exit codes: `0` healthy, `1` degraded, `2` could not check.
 
 <details>
@@ -66,17 +65,16 @@ yarn docs:query --limit 10 --explain "role:workspace:team_lead"
 yarn docs:query --work "is anyone changing the checkout price check"   # find_work
 ```
 
-`--explain` scores the two halves separately. This is the tool for the most
-common report — *"the agent couldn't find X"* — which has two completely
+`--explain` adds which exact names the question has and which results lead because they hold
+one. This is the tool for the most common report — *"the agent couldn't find X"* — which has two completely
 different causes and therefore two different fixes:
 
 | What you see | What it means | Fix |
 |---|---|---|
 | The right section IS in the CLI results | Retrieval worked; the agent ignored it | Prompt/tool-description problem, not a RAG problem |
-| Only the **dense** half ranks it | The identifier never made it into the BM25 vocabulary | Check `tokenize()` against your identifier shape |
-| Only the **lexical** half ranks it | The chunk lacks the vocabulary of the question | The doc needs a sentence a human would actually search for |
-| Neither half ranks it | The file is not in the corpus, or the index is stale | `yarn docs:sources`, then `yarn docs:ingest` |
-| `no query token is in the BM25 vocabulary` | This ran as a dense-only search | Usually fine for prose; a red flag for an identifier query |
+| It is only in a longer list (`--limit 20`) | The section lacks the vocabulary of the question | The doc needs a sentence a human would actually search for |
+| It is in no list | The file is not in the corpus, or the index is stale | `yarn docs:sources`, then `yarn docs:ingest` |
+| An identifier in the question is not named as an exact name | It looks like an ordinary word to `names.js` | Check `names.js` against your identifier shape |
 
 ---
 
@@ -84,12 +82,12 @@ different causes and therefore two different fixes:
 
 | Symptom | Likely cause | Action |
 |---|---|---|
-| `BM25 model not found at …` | never ingested, or `.docs-index/` deleted | `yarn docs:ingest` |
+| `The index was made by another version of the search` | the code changed its model since the last ingest | `yarn docs:ingest`; the MCP server also does it on its next start |
 | `docs_search is disabled` | `DOCS_SEARCH_ENABLED` not `true` | set it in `.env`, reconnect the MCP server |
 | Zero results for **everything** | alias points at the empty bootstrap collection | `yarn docs:health` confirms; `yarn docs:ingest` |
 | Results reference a deleted file | index predates the deletion | expected between rebuilds; `yarn docs:ingest` |
 | Results miss a file you can see on disk | file is not in the corpus | `yarn docs:sources` — add it to `sources.js` if it belongs |
-| `docs:eval` or `docs:health` says the index was built with other settings | the model, `dtype`, pooling or passage format changed since the last ingest | `yarn docs:ingest` embeds everything again |
+| `docs:eval` or `docs:health` says the index was built with other settings | the model, its revision or the passage format changed since the last ingest | `yarn docs:ingest` embeds everything again |
 | The ingest warns that it left out a secret | a committed file holds a token, a key or a password | rotate it and remove it from the file; the index never held it |
 | Answers describe a feature that doesn't exist | a spec or task doc is in the `docs_search` corpus | Move it to the `find_work` list in `sources.js` — [why](../architecture/docs-rag.md#case-study-why-specs-and-tasks-are-the-worst-offenders) |
 | Results got gradually worse over months | corpus growth crowding the top ranks | `yarn docs:eval`, then review corpus hygiene |
@@ -100,7 +98,7 @@ different causes and therefore two different fixes:
 | Nothing rebuilds after a pull | hooks not wired, or lost their executable bit | `yarn hooks:install` |
 | Daily task never runs | `task.allowAutomaticTasks` not `on` in **user** settings | set it, reload the window |
 | Rebuilds never fire, no error | a stale `.git/docs-ingest.lock` | it self-clears after 30 min; or delete it |
-| Ingest is stuck at 0% for minutes | first run downloading ~106 MB of model weights | watch the log; `yarn docs:download-model` pre-warms it |
+| Ingest is stuck at 0% for minutes | first run downloading ~150 MB of model weights | watch the log; `yarn docs:download-model` pre-warms it |
 
 ---
 
@@ -165,29 +163,24 @@ Qdrant's dashboard, when you want to look at the data directly:
 
 ## After changing the model
 
-`DOCS_RAG_MODEL`, `DOCS_RAG_DIM` and the Qdrant collection are a **matched
-triple**. Changing the model without changing the dimension produces a vector
-size mismatch at ingest; changing the dimension without rebuilding leaves the
-old collection unqueryable.
+The model is code, not configuration: its name, its revision, its markers for questions and
+passages, its vector size and the ONNX file belong together, in `mcp/src/docs/embedder.js`. Read
+the new model's card and change all of them at once. A wrong marker raises no error; a wrong size
+stops the ingest.
 
 ```bash
-# 1. set DOCS_RAG_MODEL and DOCS_RAG_DIM together in .env
+# 1. change mcp/src/docs/embedder.js
 # 2. pre-warm the new weights
 cd mcp && yarn docs:download-model
 # 3. rebuild — the alias swap makes this a clean cutover
 yarn docs:ingest
+# 4. compare with the last run
+yarn docs:eval
 ```
 
-Every point records the model and settings its vector was made with, so the ingest
+Every point records the model and settings its vectors were made with, so the ingest
 notices the change and embeds everything again. Until then `docs:health` reports the
-index as broken, and the MCP server rebuilds it on its next start. Check the new model's
-card for its pooling (`POOLING` in `mcp/src/docs/embedder.js`) and its query prefix: a
-wrong one raises no error.
-
-The same applies to the BM25 model and the collection: they are a matched
-**pair**, written by the same ingest run. A vocabulary from one corpus version
-scoring vectors from another does not error — it silently degrades ranking,
-which is why `docs:health` checks both halves rather than pinging one.
+index as broken, and the MCP server rebuilds it on its next start.
 
 ---
 

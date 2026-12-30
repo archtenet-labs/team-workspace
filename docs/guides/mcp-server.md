@@ -1,6 +1,6 @@
 # Workspace MCP Server Guide
 
-This guide describes how to configure, run, and develop the Workspace MCP Server. The server provides AI agents with tools to interact with the team's GitLab, Jira, Grafana, and MongoDB systems, and to query documentation using hybrid semantic search.
+This guide describes how to configure, run, and develop the Workspace MCP Server. The server provides AI agents with tools to interact with the team's GitLab, Jira, Grafana, and MongoDB systems, and to search the team's documentation.
 
 ---
 
@@ -79,9 +79,9 @@ Without any extra dependencies, the MCP server provides:
 
 ---
 
-## Option 2: Hybrid Docs Search (Opt-in)
+## Option 2: Docs Search (Opt-in)
 
-Two tools use a local Qdrant vector database and Transformers.js to perform semantic and keyword retrieval:
+Two tools search by meaning and by exact name, with a local Qdrant vector database and a local model (Transformers.js):
 
 - `docs_search` — how things work now: team docs, service and library READMEs, and deployment manuals.
 - `find_work` — planned and past work: specs, task plans, release runbooks, spikes and incidents.

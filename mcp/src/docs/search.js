@@ -1,6 +1,7 @@
 import { embedQuery, EMBED_DIM } from './embedder.js';
 import { exactNames } from './names.js';
 import { DocsQdrant } from './qdrant.js';
+import { RECIPE } from './recipe.js';
 import { INDEXES } from './sources.js';
 import { logger } from '../utils/logger.js';
 
@@ -37,13 +38,19 @@ export class DocsSearchTools {
     return { success, data, message };
   }
 
-  /** Lazy one-time setup: connect to Qdrant. */
+  /** Lazy one-time setup: connect to Qdrant and check that its index fits this code. */
   async _ensureReady() {
     if (!this.ready) {
       this.ready = (async () => {
         await this.qdrant.connect();
         await this.qdrant.ensureAlias();
-      })();
+        if ((await this.qdrant.isIndexReady()) && (await this.qdrant.liveRecipe()) !== RECIPE) {
+          throw new Error('The index was made by another version of the search. It is rebuilt when the MCP server starts; to rebuild it now, run "yarn docs:ingest".');
+        }
+      })().catch((error) => {
+        this.ready = null; // try again on the next question: a rebuild may have finished
+        throw error;
+      });
     }
     return this.ready;
   }

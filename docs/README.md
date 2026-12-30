@@ -5,9 +5,9 @@ flows, and cross-service conventions.
 
 This directory is also the **primary corpus** for the workspace's AI context
 layer: an agent connected to the [MCP server](../mcp/README.md) can locate any
-section here with `docs_map` (always available), `docs_search` (hybrid
-semantic + keyword retrieval) or `find_work` (the same, over plans and records). See
-[Hybrid RAG over the Team Documentation](./architecture/docs-rag.md) for how that
+section here with `docs_map` (always available), `docs_search` (by
+meaning and by exact name) or `find_work` (the same, over plans and records). See
+[RAG over the Team Documentation](./architecture/docs-rag.md) for how that
 works and why it is shaped the way it is.
 
 ---
@@ -73,7 +73,7 @@ without anyone noticing.
 | Debugging something across services | [Tracing a Request](./guides/tracing-a-request.md) |
 | Wondering how tracing works, or why it is so small | [Distributed Tracing](./architecture/distributed-tracing.md) |
 | Setting up the AI tooling | [MCP Server Guide](./guides/mcp-server.md) |
-| Wondering how the agent finds anything | [Hybrid RAG design](./architecture/docs-rag.md) |
+| Wondering how the agent finds anything | [RAG design](./architecture/docs-rag.md) |
 | Writing or reading a feature spec | [SPECs](./SPECs/README.md) |
 | Planning small work | [Task one-pagers](./tasks/README.md) |
 | Deciding how much process a piece of work earns | [Work Triage](../.ai/rules/work-triage.md) |

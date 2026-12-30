@@ -53,7 +53,7 @@ Runs as a **stdio-only** MCP server. Configuration is loaded from the workspace 
 ### Documentation Tools
 
 - **`docs_map`** — Structured outline (table of contents) of all docs under `docs/`: every file → its sections → line ranges, each with a one-line summary. Always available, no extra dependencies. Use it to locate the right doc/section, then read that file.
-- **`docs_search`** *(opt-in)* — Hybrid semantic + keyword search over the documentation of how things work now, returning the most relevant sections as pointers (path, heading, line range, snippet, score). Combines dense embeddings (Transformers.js) with BM25 sparse vectors, fused in Qdrant via Reciprocal Rank Fusion. Available only when `DOCS_SEARCH_ENABLED=true` and the index has been built (see [Docs Hybrid Search](#docs-hybrid-search-docs_search-opt-in)).
+- **`docs_search`** *(opt-in)* — Search by meaning and by exact name over the documentation of how things work now, returning the most relevant sections as pointers (path, heading, line range, snippet, score). A local model (Transformers.js) makes one vector per token, Qdrant compares them, and passages that hold a rare name from the question come first. Available only when `DOCS_SEARCH_ENABLED=true` and the index has been built (see [Docs Search](#docs-search-docs_search-opt-in)).
 - **`find_work`** *(opt-in)* — The same search over planned and past work: specs, task plans, release runbooks, spikes and incidents. Each result names its kind. It has its own index, so a plan never appears among the answers about how things work now.
 
 > [!CAUTION]
@@ -66,7 +66,7 @@ Runs as a **stdio-only** MCP server. Configuration is loaded from the workspace 
 
 - Node.js 22.x or higher
 - Workspace `.env` file with required credentials (see below)
-- Docker (default) or WSL (with `wslc` engine) for local Qdrant (only required if hybrid docs search is enabled)
+- Docker (default) or WSL (with `wslc` engine) for local Qdrant (only required if docs search is enabled)
 
 ## Configuration
 
@@ -89,16 +89,15 @@ See `example.env` in the workspace root for a complete template.
 | `JIRA_TEAMS` | no | JSON object mapping team aliases to team IDs |
 | `GRAFANA_ENVS` | no | JSON object with Grafana environment credentials |
 | `MONGODB_ENVS` | no | JSON object with MongoDB connection strings |
-| `DOCS_SEARCH_ENABLED` | no | Enable the opt-in hybrid search tools, `docs_search` and `find_work` (default `false`) |
+| `DOCS_SEARCH_ENABLED` | no | Enable the opt-in search tools, `docs_search` and `find_work` (default `false`) |
 | `QDRANT_URL` | no | Qdrant endpoint used by both (default `http://127.0.0.1:6333`) |
 | `QDRANT_ENGINE` | no | Container engine to use: `docker` or `wslc` (default `docker`) |
-| `DOCS_RAG_MODEL` | no | Embedding model ID (default `Snowflake/snowflake-arctic-embed-m-v1.5`) |
 | `DOCS_RAG_COLLECTION`| no | Qdrant alias of the `docs_search` index (default `workspace_docs`) |
 | `DOCS_RAG_WORK_COLLECTION`| no | Qdrant alias of the `find_work` index (default `workspace_work`) |
 
-## Docs Hybrid Search (`docs_search`, opt-in)
+## Docs Search (`docs_search`, opt-in)
 
-`docs_map` works out of the box with no extra setup. `docs_search` and `find_work` add semantic + keyword retrieval, the first over the workspace documentation, the second over plans and past work. Both are **disabled by default**, so the server runs without embedding/Qdrant dependencies for anyone who doesn't need it. The heavy dependencies (`@huggingface/transformers`, `@qdrant/js-client-rest`) are `optionalDependencies` and are loaded only when the feature is enabled.
+`docs_map` works out of the box with no extra setup. `docs_search` and `find_work` add search by meaning and by exact name, the first over the workspace documentation, the second over plans and past work. Both are **disabled by default**, so the server runs without embedding/Qdrant dependencies for anyone who doesn't need it. The heavy dependencies (`@huggingface/transformers`, `@qdrant/js-client-rest`) are `optionalDependencies` and are loaded only when the feature is enabled.
 
 To enable it:
 
@@ -130,8 +129,8 @@ To enable it:
 ### What happens on startup (when `DOCS_SEARCH_ENABLED=true`)
 
 - **Qdrant auto-starts** — the server checks `QDRANT_URL/healthz`. If Qdrant isn't already up, it starts the `workspace-docs-qdrant` container via the configured engine (Docker or `wslc`) with data persisted in the git-ignored `mcp/.qdrant-storage/` and waits for it to be healthy.
-- **Index validated on startup** — after Qdrant is confirmed healthy, the server checks each index: its alias resolves to a non-empty collection, the collection was made with the model and settings this code uses, and the local BM25 model file exists. If any of that fails, it rebuilds immediately.
-- **Docs auto-ingest once a day** — the index is refreshed once per day in the background. Only successful runs are recorded in `mcp/.docs-index/ingest-state.json`. The first run downloads the embedding model (~100MB+) into `mcp/.cache/` and may take a couple of minutes; later runs embed only the passages that changed.
+- **Index validated on startup** — after Qdrant is confirmed healthy, the server checks each index: its alias resolves to a non-empty collection, made with the model and settings this code uses. If not, it rebuilds immediately.
+- **Docs auto-ingest once a day** — the index is refreshed once per day in the background. Only successful runs are recorded in `mcp/.docs-index/ingest-state.json`. The first run downloads the embedding model (~150 MB) into `mcp/.cache/` and may take a couple of minutes; later runs embed only the passages that changed.
 - **Zero-downtime re-indexing** — ingestion uses a blue-green pattern. Search queries an alias, `workspace_docs` or `workspace_work`. Ingestion populates a new timestamped collection; once completed, the alias is atomically swapped to the new collection, and the old one is dropped.
 
 ### Manual controls (optional)
@@ -140,9 +139,9 @@ You normally don't need these — they're for forcing an action or debugging:
 
 ```bash
 # Diagnose
-yarn docs:health          # is the index healthy? checks BOTH halves + orphans
+yarn docs:health          # is the index healthy? alias, contents, orphans, freshness
 yarn docs:eval            # does it still return GOOD answers? (run monthly)
-yarn docs:query "..."     # run a search from the terminal (--explain shows each half, --work asks find_work)
+yarn docs:query "..."     # run a search from the terminal (--explain shows the exact names it used, --work asks find_work)
 yarn docs:sources         # print the full list of files in each index
 
 # Build
@@ -306,8 +305,9 @@ src/
     ├── redact.js     # leaves secrets out of the index
     ├── recipe.js     # which stored vectors can be reused
     ├── sources.js    # corpus definition of both indexes
-    ├── bm25.js       # BM25 sparse encoder (lexical side)
-    ├── embedder.js   # dense embeddings
+    ├── names.js      # exact names in a passage or a question
+    ├── embedder.js   # one vector per token
+    ├── ranking.js    # from passages to sections: rare names first
     ├── qdrant.js     # Qdrant client (alias-based blue-green)
     ├── qdrant-runtime.js # auto-start Qdrant via docker/wslc
     ├── ingest-state.js   # daily auto-ingest state
@@ -317,15 +317,15 @@ src/
 
 agent-configs/            # absolute-path templates for clients without a workspace config
 scripts/
-├── ingest-docs.mjs      # build both indexes (collect -> redact -> chunk -> BM25 -> embed -> swap)
+├── ingest-docs.mjs      # build both indexes (collect -> redact -> chunk -> embed -> swap)
 ├── list-sources.mjs     # print the resolved list of indexed files
 ├── search-docs.mjs      # run a query from the terminal (--explain, --work)
-├── docs-health.mjs      # diagnose both indexes: alias, points, settings, BM25, orphans, freshness
+├── docs-health.mjs      # diagnose both indexes: alias, points, settings, orphans, freshness
 ├── docs-eval.mjs        # measure retrieval quality against docs-eval.json
 ├── qdrant.mjs           # engine-agnostic container control (docker/podman/wslc/…)
 ├── docs-reset.mjs       # delete the index + volume and rebuild from scratch
 └── download-model.mjs   # pre-warm/download the embedding model
-test/                     # `yarn test`: passages, vector reuse, redaction, the two corpora
+test/                     # `yarn test`: passages, exact names, ranking, vector reuse, redaction, the two corpora
 ```
 
 ### Adding a tool
@@ -358,7 +358,7 @@ both registered in `src/index.js`.
 
 | Document | Covers |
 |---|---|
-| [Hybrid RAG design](../docs/architecture/docs-rag.md) | Why hybrid, chunking rules, blue-green rebuilds, footprint, limitations |
+| [RAG design](../docs/architecture/docs-rag.md) | Why word by word, chunking rules, blue-green rebuilds, footprint, limitations |
 | [Docs Search Operations](../docs/guides/docs-rag-operations.md) | Health checks, symptom → cause, recovery procedures |
 | [Workspace Automation](../docs/guides/workspace-automation.md) | The five ingest triggers, git hooks, daily setup guard, automation security |
 | [Evaluating Retrieval Quality](../docs/guides/docs-rag-evaluation.md) | The periodic check that search still returns good answers |

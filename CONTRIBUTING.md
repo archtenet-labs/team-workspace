@@ -56,7 +56,7 @@ Agent rule files (`AGENTS.md`, `CLAUDE.md`, `.agents/AGENTS.md`,
 | [`.ai/rules/`](.ai/rules/) | **Canonical rules.** Agent-neutral markdown. This document indexes them. |
 | [`.ai/skills/`](.ai/skills/README.md) | **Canonical skills** — step-by-step procedures for multi-step jobs (review an MR, cut a release, fix a vulnerability). |
 | [`.ai/connectors/`](.ai/connectors/README.md) | Repo-local Node scripts for external services, run from the shell. Where a new executable capability goes — MCP tool, connector, skill-local script or existing CLI — is decided in [`.ai/README.md`](.ai/README.md#where-executable-functionality-lives). |
-| [`mcp/`](mcp/README.md) | The MCP server: GitLab, Jira, Grafana, MongoDB tools plus hybrid docs search. |
+| [`mcp/`](mcp/README.md) | The MCP server: GitLab, Jira, Grafana, MongoDB tools plus docs search. |
 | [`docs/`](docs/README.md) | Team knowledge, searched with `docs_search`. |
 | [`docs/sdlc/`](docs/sdlc/README.md) | **How work flows** from idea to verified change — the four phases, their owners, and the hand-offs. |
 | [`docs/SPECs/`](docs/SPECs/README.md) | Feature specifications. Searched with `find_work`, on purpose never with `docs_search`. |
