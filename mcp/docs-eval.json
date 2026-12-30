@@ -20,48 +20,36 @@
     },
     {
       "measuredOn": "2026-12-30",
-      "what": "The 50 docs_search cases, before the heading path was in the indexed text. Tied results averaged over their possible orders.",
+      "what": "80 docs_search cases, before the heading path was in the indexed text.",
       "corpus": {
         "files": 52,
         "chunks": 767
       },
-      "cases": 50,
+      "cases": 80,
       "section": {
-        "recallAt1": 0.54,
-        "recallAt3": 0.68,
-        "recallAt5": 0.8,
-        "mrr": 0.638
-      },
-      "file": {
-        "recallAt1": 0.68,
-        "recallAt3": 0.88,
-        "recallAt5": 0.94,
-        "mrr": 0.791
+        "recallAt1": 0.513,
+        "recallAt3": 0.675,
+        "recallAt5": 0.775,
+        "mrr": 0.612
       }
     },
     {
       "measuredOn": "2026-12-30",
-      "what": "The same documents and cases with the heading path indexed, the model's own pooling, and each passage embedded alone.",
+      "what": "The same documents and cases with the heading path indexed, the model's own pooling, and each passage embedded alone. The last 30 cases were written after the change.",
       "corpus": {
         "files": 52,
         "chunks": 767
       },
-      "cases": 50,
+      "cases": 80,
       "section": {
-        "recallAt1": 0.62,
-        "recallAt3": 0.78,
-        "recallAt5": 0.88,
-        "mrr": 0.72
-      },
-      "file": {
-        "recallAt1": 0.81,
-        "recallAt3": 0.92,
-        "recallAt5": 0.96,
-        "mrr": 0.868
+        "recallAt1": 0.6,
+        "recallAt3": 0.775,
+        "recallAt5": 0.888,
+        "mrr": 0.707
       }
     }
   ],
-  "$noise": "Compare the trend across runs, not absolute values. With 50 docs_search cases one query moving rank shifts recall@1 by 2 points and MRR by up to 0.02, so look for a consistent direction before concluding anything. find_work has 10 cases over a handful of example files: they check that it works, not how good it is.",
+  "$noise": "Compare the trend across runs, not absolute values. With 80 docs_search cases one query moving rank shifts recall@1 by 1.25 points and MRR by up to 0.01, so look for a consistent direction before concluding anything. find_work has 10 cases over a handful of example files: they check that it works, not how good it is.",
   "thresholds": {
     "docs_search": {
       "recallAt1": 0.55,
@@ -408,6 +396,203 @@
       "expect": [
         { "file": "libs/tw-cache/README.md", "sections": ["Testing code that uses the cache"] },
         { "file": "docs/architecture/shared-cache.md", "sections": ["What a developer has to do"] }
+      ]
+    },
+    {
+      "query": "how fast can we undo a bad deploy",
+      "expect": [
+        { "file": "infra/git-ops/README.md", "sections": ["Release-window operations"] },
+        { "file": "docs/release/README.md", "sections": ["Why these are written down separately"] }
+      ]
+    },
+    {
+      "query": "which port does products-service run on",
+      "expect": [
+        { "file": "docs/architecture/api-contracts.md", "sections": ["Base URL"] },
+        { "file": "backend/README.md", "sections": ["Services"] }
+      ]
+    },
+    {
+      "query": "recalculations endpoint says the queue is full",
+      "expect": [
+        { "file": "docs/guides/debugging-the-cache.md", "sections": ["Symptom → cause → do"] },
+        { "file": "docs/architecture/api-contracts.md", "sections": ["HTTP Status Codes"] },
+        { "file": "backend/products-sync-service/README.md", "sections": ["The work queue, the lock, and the two-connector pattern"] }
+      ]
+    },
+    {
+      "query": "how do I create a new shared library",
+      "expect": [
+        { "file": "libs/README.md", "sections": ["Adding a New Library"] }
+      ]
+    },
+    {
+      "query": "does this outage deserve a write-up",
+      "expect": [
+        { "file": "docs/incidents/README.md", "sections": ["When to write one"] }
+      ]
+    },
+    {
+      "query": "how do two frontends end up in one page",
+      "expect": [
+        { "file": "frontend/README.md", "sections": ["Microfrontend Architecture"] },
+        { "file": "docs/architecture/architecture.md", "sections": ["Microfrontend Integration", "System Boundaries"] }
+      ]
+    },
+    {
+      "query": "how do I see everything one request did across the services",
+      "expect": [
+        { "file": "docs/guides/tracing-a-request.md", "sections": ["The 30-second version", "Have the chain assembled for you", "From an AI agent (MCP)", "From a shell"] },
+        { "file": "README.md", "sections": ["Following a Request Across Services"] }
+      ]
+    },
+    {
+      "query": "is it dangerous to let the editor run tasks when I open the folder",
+      "expect": [
+        { "file": "docs/guides/workspace-automation.md", "sections": ["Security: automation is code execution", "The realistic threat", "If you enable automatic tasks, audit them"] }
+      ]
+    },
+    {
+      "query": "why does the agent stop and ask for approval while writing a spec",
+      "expect": [
+        { "file": "docs/sdlc/sdd-in-practice.md", "sections": ["5. Four gates, and why they are mandatory"] }
+      ]
+    },
+    {
+      "query": "QA found a bug after the feature went live, where does it go",
+      "expect": [
+        { "file": "docs/sdlc/04-verification.md", "sections": ["Bugs and amendments"] }
+      ]
+    },
+    {
+      "query": "when can we call a feature finished",
+      "expect": [
+        { "file": "docs/sdlc/04-verification.md", "sections": ["What \"done\" means"] }
+      ]
+    },
+    {
+      "query": "I changed one product, which cached lists are dropped",
+      "expect": [
+        { "file": "docs/architecture/shared-cache.md", "sections": ["The list — cached whole, invalidated wholesale"] }
+      ]
+    },
+    {
+      "query": "the nightly job gets 401 from products-service but curl works",
+      "expect": [
+        { "file": "docs/architecture/shared-cache.md", "sections": ["The operator — the work queue and the batch lock", "Traps this design exists to avoid"] },
+        { "file": "backend/products-sync-service/README.md", "sections": ["The work queue, the lock, and the two-connector pattern"] },
+        { "file": "docs/architecture/api-contracts.md", "sections": ["Authentication"] }
+      ]
+    },
+    {
+      "query": "how do I teach the agent a new procedure",
+      "expect": [
+        { "file": ".ai/README.md", "sections": ["Adding a New Skill"] }
+      ]
+    },
+    {
+      "query": "the MCP server cannot log in to Jira",
+      "expect": [
+        { "file": "docs/guides/mcp-server.md", "sections": ["Troubleshooting Connection Errors"] }
+      ]
+    },
+    {
+      "query": "pull all repos without rebuilding the search index",
+      "expect": [
+        { "file": "scripts/README.md", "sections": ["Flags"] },
+        { "file": "docs/guides/workspace-automation.md", "sections": ["Setup flags"] }
+      ]
+    },
+    {
+      "query": "what must a release runbook contain",
+      "expect": [
+        { "file": "docs/release/README.md", "sections": ["What a runbook contains"] }
+      ]
+    },
+    {
+      "query": "what should I attach to a ticket about a failed request",
+      "expect": [
+        { "file": "docs/guides/tracing-a-request.md", "sections": ["Turning a trace into a bug report"] }
+      ]
+    },
+    {
+      "query": "why did changing a changelog not refresh the search",
+      "expect": [
+        { "file": "docs/guides/workspace-automation.md", "sections": ["Guard 1 — `CHANGELOG.md` is never a reason to reindex"] }
+      ]
+    },
+    {
+      "query": "can a Python service join the same traces",
+      "expect": [
+        { "file": "docs/architecture/distributed-tracing.md", "sections": ["Applying this to other stacks"] }
+      ]
+    },
+    {
+      "query": "who fixes bugs in a feature after it is released",
+      "expect": [
+        { "file": "docs/sdlc/03-development.md", "sections": ["Feature owning"] },
+        { "file": "docs/sdlc/sdd-in-practice.md", "sections": ["9. Feature owning"] }
+      ]
+    },
+    {
+      "query": "what happens if a script writes to the store directly and skips the service",
+      "expect": [
+        { "file": "docs/architecture/shared-cache.md", "sections": ["Exactly one writer per key", "Traps this design exists to avoid"] },
+        { "file": "backend/users-service/README.md", "sections": ["Shared cache: the owner role"] }
+      ]
+    },
+    {
+      "query": "branch name for ticket 1287",
+      "expect": [
+        { "file": "docs/sdlc/03-development.md", "sections": ["Naming"] },
+        { "file": "docs/guides/sdlc-quickstart.md", "sections": ["4. Implement it"] }
+      ]
+    },
+    {
+      "query": "how should I structure a page so that search finds it",
+      "expect": [
+        { "file": "docs/README.md", "sections": ["Writing docs that retrieve well"] }
+      ]
+    },
+    {
+      "query": "how do I start everything locally",
+      "expect": [
+        { "file": "docs/guides/onboarding.md", "sections": ["Step 4 — Start Services"] },
+        { "file": "backend/README.md", "sections": ["Development"] }
+      ]
+    },
+    {
+      "query": "check that a kustomize change still builds",
+      "expect": [
+        { "file": "infra/git-ops/README.md", "sections": ["Validating a change"] },
+        { "file": "scripts/hooks/README.md", "sections": ["`validate-overlay.mjs` — PostToolUse(Edit|Write) · reports"] }
+      ]
+    },
+    {
+      "query": "LOGGER_LEVEL",
+      "expect": [
+        { "file": "libs/tw-logger/README.md", "sections": ["Configuration"] }
+      ]
+    },
+    {
+      "query": "force the service to give me fresh data instead of the cached copy",
+      "expect": [
+        { "file": "docs/architecture/api-contracts.md", "sections": ["Freshness"] },
+        { "file": "docs/guides/debugging-the-cache.md", "sections": ["Repair with a header, not a flush"] },
+        { "file": "docs/architecture/shared-cache.md", "sections": ["Freshness: `Cache-Control: no-cache`"] }
+      ]
+    },
+    {
+      "query": "there is no ticket for this work, what code do I use",
+      "expect": [
+        { "file": "docs/guides/sdlc-quickstart.md", "sections": ["Common situations"] },
+        { "file": "docs/sdlc/03-development.md", "sections": ["Naming"] }
+      ]
+    },
+    {
+      "query": "where do I keep the result of a one-off investigation",
+      "expect": [
+        { "file": "docs/spikes/README.md", "sections": ["Spikes", "When to write one"] }
       ]
     },
     {

@@ -90,8 +90,8 @@ Absolute numbers mean little across teams — they depend entirely on your corpu
 and how you wrote your cases. **The trend over months is the signal.** Record
 each run.
 
-> **Small sets are noisy — read them accordingly.** With 50 cases, one query
-> moving between rank 1 and rank 2 shifts recall@1 by 2 points and MRR by 0.01.
+> **Small sets are noisy — read them accordingly.** With 80 cases, one query
+> moving between rank 1 and rank 2 shifts recall@1 by about 1 point and MRR by less than 0.01.
 > Editing a single document can do it. So a one-run wobble is not a regression:
 > look for a **consistent direction across three or more runs**, and treat a
 > single bad month as a prompt to look, not a verdict. Enlarging the set reduces
@@ -143,7 +143,7 @@ Principles that keep the set useful:
 
 - **Real questions only.** Write what a teammate actually asked in chat, not
   what you imagine someone might type. Invented queries measure your imagination.
-- **Small.** 30–60 cases you genuinely care about beat 200 synthetic ones. A set
+- **Small.** 30–80 cases you genuinely care about beat 200 synthetic ones. A set
   nobody maintains is worse than none, because its green result is misleading.
 - **Label before you search.** Read the documents and write down the answering sections
   first. Labels written with the results on the screen describe what the search already
@@ -214,23 +214,31 @@ under *Checkout Flow > Idempotency* was a paragraph about some header.
 Nothing pointed at it. Search answered, health was green, and this evaluation scored
 well, because at that time it counted files:
 
-| 50 questions, 767 passages | Before | Headings indexed | Pooling and batching fixed too |
+| 80 questions, 767 passages | Before | Headings indexed | The model's own pooling too |
 |---|---|---|---|
-| The right **file** in the top 5 | 47 | 46 | 48 |
-| The right **section** in the top 5 | 40 | 41 | 44 |
-| The right section first | 27.1 | 31.5 | 31.0 |
-| MRR, by section | 0.638 | 0.708 | 0.720 |
+| The right section in the top 5 | 62 | 67 | 71 |
+| The right section first | 41 | 46 | 47 |
+| MRR, by section | 0.612 | 0.679 | 0.699 |
 
-*Measured in December 2026. Tied results are counted as the average over their possible
-orders, hence the fractions.*
+*Measured in December 2026. Of the 80 questions, 30 were written after the change, with
+their labels set before any search. On those alone the top 5 went from 22 to 27.*
 
-From the first column to the last, 18 questions got a better rank and 6 a worse one. The
-gain is moderate, and it cost a few lines. Two things are worth taking from it:
+The questions with no right section in the top 5 fell from 18 to 9. Embedding each
+passage on its own, the last change, moved only three ranks and made a full ingest
+more than twice as fast. With it, 28 questions rank better than before and 8 rank worse, and all
+of it cost a few lines. Three things are worth taking from it:
 
-- **The first row would have hidden all of it.** Measure the thing the reader uses. Here
-  that is the section, because the agent opens the lines it is given.
+- **A score by file would have hidden all of it.** On the first 50 questions the right
+  *file* was in the top 5 for 47 before and 48 after. Measure the thing the reader uses.
+  Here that is the section, because the agent opens the lines it is given.
 - **Read what is embedded, not what the design says is embedded.** Print one passage
   exactly as the model receives it. It takes a minute, and no metric replaces it.
+- **Keep some questions back.** A reranker was tried next, in nine settings. The best one
+  took the right section first from 32 to 36 of the first 50 questions, and from 16 down
+  to 13 of the 30 new ones. The best of nine is partly luck, and only questions that
+  played no part in the choice can show it. Another of the nine, its order fused with the
+  hybrid one, did better on both sets. It was noticed only afterwards, so it needs new
+  questions before anyone relies on it.
 
 ### The crowding effect, observed
 

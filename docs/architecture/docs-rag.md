@@ -52,8 +52,8 @@ corpus differs, revisit these first.
 nothing. The consumer is already a strong LLM that can judge relevance itself
 and issue query variants. Retrieval does not need to be clever — it needs to be
 a **precise router**. That rules out rerankers, query-rewriting layers and
-multi-stage pipelines: they add latency and failure modes for no measurable gain
-at this size.
+multi-stage pipelines: they add latency and failure modes, and the reranker we measured
+brought no gain that held up on new questions.
 
 **It is identifier- and table-heavy.** Role values, env var names, market codes,
 file paths, project IDs. Dense embeddings compress these into a semantic
@@ -454,8 +454,12 @@ the same list every time.
 clustered near the top) and BM25 (unbounded, corpus-dependent) live on
 incomparable scales. Any weighted sum needs calibration that drifts as the
 corpus changes. RRF merges by **rank**, so it needs no calibration at all — it
-is the correct default, not a shortcut. A cross-encoder reranker buys nothing at
-this size with an LLM doing final judgement.
+is the correct default, not a shortcut.
+
+**Why no reranker:** three small cross-encoders were tried on the first 20 results. The best
+one won on the questions it was chosen with, lost on 30 new ones, and added most of a
+second to each search on a laptop. The numbers are in the
+[evaluation guide](../guides/docs-rag-evaluation.md#worked-example-the-heading-path-that-was-never-indexed).
 
 The response is deliberately minimal — pointers plus a 200-character snippet:
 
