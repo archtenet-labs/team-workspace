@@ -11,9 +11,13 @@ did we change?*, and *would we catch it now?*
 
 ## The index
 
-*No incidents recorded yet.*
-
 <!-- Newest first. One line each: the date, what it was, and the answer to "did it reach us". -->
+
+- 2026-09-14 — [Stale owner names in the catalogue](./2026-09-14-stale-owner-names/README.md)
+  Yes, in production, for 46 minutes; nothing was lost. *An invented example.*
+
+Incidents are searched with `find_work`, not with `docs_search`: what broke on one day is not
+how the system works now.
 
 ---
 

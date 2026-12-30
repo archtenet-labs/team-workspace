@@ -13,6 +13,11 @@ in `docs/`.
 
 ---
 
+## The index
+
+- [TW-42](./TW-42-price-lock/README.md) — Price lock at checkout. *Planned, not built. An
+  invented example.*
+
 ## When a spec is the right artifact
 
 Only for work the [triage rubric](../../.ai/rules/work-triage.md) scores at **two or more
@@ -74,15 +79,12 @@ that exists only in code or a commit message.
 
 ## Excluded from the search index — on purpose
 
-`docs/SPECs/**` is the one part of `docs/` that `docs_search` does **not** index:
-
-```javascript
-// mcp/src/docs/sources.js
-{ base: 'docs', match: 'all', exclude: ['SPECs', 'tasks'] },
-```
+Specs are not in the index of `docs_search`. They have their own, together with task plans,
+release runbooks, spikes and incidents, behind a tool of their own: **`find_work`**. Both
+lists are in [`mcp/src/docs/sources.js`](../../mcp/src/docs/sources.js).
 
 Specs describe **intent**. The rest of `docs/` describes **reality**. Retrieval cannot tell
-the two apart — it has no notion of *planned* versus *shipped* — so an indexed spec for a
+the two apart — it has no notion of *planned* versus *shipped* — so in one index a spec for a
 feature that was never built reads exactly like documentation of one that works. Same
 vocabulary, same confident declarative sentences, often *more* detail, because it was
 written while someone was thinking hard about the problem.
@@ -93,16 +95,14 @@ worse than finding nothing: a missing answer is visible, a fabricated one is not
 Full reasoning, including the duplication and trust-erosion effects:
 [Corpus hygiene](../architecture/docs-rag.md#case-study-why-specs-and-tasks-are-the-worst-offenders).
 
-**This does not make specs less useful.** An agent pointed at `docs/SPECs/` reads them
-directly, *knowing what they are* — and the skills that need one
+**Two tools make the question explicit.** The caller chooses between "what is true?"
+(`docs_search`) and "what is planned, or was done?" (`find_work`), instead of being handed a
+blend with no way to tell which is which. Every `find_work` result also names its kind, so a
+spec arrives as a spec. The skills that work on one spec
 ([`implement-task`](../../.ai/skills/implement-task/SKILL.md),
-[`review-mr`](../../.ai/skills/review-mr/SKILL.md)) open it by path rather than searching
-for it. The exclusion only stops specs competing with reference documentation in a single
-undifferentiated ranked list.
+[`review-mr`](../../.ai/skills/review-mr/SKILL.md)) still open it by path.
 
-If searching them ever becomes necessary, the right shape is a **separate collection behind
-a separate tool** — so the caller chooses between "what is planned?" and "what is true?"
-instead of being handed a blend with no way to tell which is which.
+The template folder is in neither index.
 
 ---
 
@@ -111,7 +111,7 @@ instead of being handed a blend with no way to tell which is which.
 A spec is finished when the feature ships — which is exactly when its content stops being
 safe to read as a description of the system:
 
-1. **Move what is still true into the indexed docs** (`architecture/`, `business/`, or the
+1. **Move what is still true into the reference docs** (`architecture/`, `business/`, or the
    service README). That copy is what people and agents should find.
 2. **Leave the spec here as the decision record** — the "why we rejected X" part that
    reference documentation never carries well.

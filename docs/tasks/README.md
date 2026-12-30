@@ -37,18 +37,23 @@ The section that earns its keep most often is **Docs Impact**, declared while th
 understood rather than remembered a week later. The executor reconciles it against what
 actually shipped: [Docs delivery](../sdlc/03-development.md#docs-delivery).
 
+## The index
+
+- [TW-57](./TW-57.task.md) — Tell callers when to retry a full queue. *In progress. An invented
+  example.*
+
 ## Execution
 
 Task files are implemented by [`implement-task`](../../.ai/skills/implement-task/SKILL.md),
 which owns git setup, implementation, the quality gates, the MR, and the docs deliverable.
 
-## Not indexed for search
+## Searched with `find_work`
 
-`docs/tasks/**` is excluded from the `docs_search` corpus, for the same reason
-[`docs/SPECs/`](../SPECs/README.md#excluded-from-the-search-index--on-purpose) is: these
+One-pagers are in the `find_work` index and not in `docs_search`, for the same reason
+[specs](../SPECs/README.md#excluded-from-the-search-index--on-purpose) are: these
 files describe **intent**, and retrieval cannot tell a plan from a description of something
 that exists. A finished task's durable output is the code, plus whatever it added to the
-indexed docs — not the one-pager.
+reference docs — not the one-pager.
 
 Keep the one-pager afterwards anyway. It is cheap, and it is the record of why the change
 looks the way it does.

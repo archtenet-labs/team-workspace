@@ -13,9 +13,13 @@ cache to clear, a feature flag to flip in a particular order.
 
 ## The index
 
-*No release runbooks recorded yet.*
-
 <!-- One directory per release: docs/release/<version>/<operation>.md -->
+
+- 26.3.2 — [Rotate the shared cache passwords](./26.3.2/rotate-cache-credentials.md)
+  *An invented example.*
+
+Runbooks are searched with `find_work`, not with `docs_search`: they record what one release
+needed, not how the system works now.
 
 ---
 
