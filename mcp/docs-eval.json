@@ -17,6 +17,48 @@
       },
       "avgDistinctFilesTop5": 3.25,
       "avgLatencyMs": 18
+    },
+    {
+      "measuredOn": "2026-12-30",
+      "what": "The 50 docs_search cases, before the heading path was in the indexed text. Tied results averaged over their possible orders.",
+      "corpus": {
+        "files": 52,
+        "chunks": 767
+      },
+      "cases": 50,
+      "section": {
+        "recallAt1": 0.54,
+        "recallAt3": 0.68,
+        "recallAt5": 0.8,
+        "mrr": 0.638
+      },
+      "file": {
+        "recallAt1": 0.68,
+        "recallAt3": 0.88,
+        "recallAt5": 0.94,
+        "mrr": 0.791
+      }
+    },
+    {
+      "measuredOn": "2026-12-30",
+      "what": "The same documents and cases with the heading path indexed, the model's own pooling, and each passage embedded alone.",
+      "corpus": {
+        "files": 52,
+        "chunks": 767
+      },
+      "cases": 50,
+      "section": {
+        "recallAt1": 0.62,
+        "recallAt3": 0.78,
+        "recallAt5": 0.88,
+        "mrr": 0.72
+      },
+      "file": {
+        "recallAt1": 0.81,
+        "recallAt3": 0.92,
+        "recallAt5": 0.96,
+        "mrr": 0.868
+      }
     }
   ],
   "$noise": "Compare the trend across runs, not absolute values. With 50 docs_search cases one query moving rank shifts recall@1 by 2 points and MRR by up to 0.02, so look for a consistent direction before concluding anything. find_work has 10 cases over a handful of example files: they check that it works, not how good it is.",
