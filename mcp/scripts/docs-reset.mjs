@@ -9,11 +9,11 @@
  * cost of running this is the rebuild time.
  *
  * Deletes:
- *   mcp/.docs-index/      BM25 model + ingest state
+ *   mcp/.docs-index/      ingest state
  *   mcp/.qdrant-storage/  the Qdrant volume (also clears the stale-directory
  *                         leak that accumulates below the orphan sweeper)
  * Keeps:
- *   mcp/.cache/           the downloaded model weights — re-downloading ~106MB
+ *   mcp/.cache/           the downloaded model weights — re-downloading ~150MB
  *                         is a slow, network-dependent step, and the weights
  *                         are never the thing that is broken.
  *
@@ -52,7 +52,7 @@ function dirSizeMb(dir) {
 }
 
 const targets = [
-  ['BM25 model + ingest state', INDEX_DIR],
+  ['Ingest state', INDEX_DIR],
   ['Qdrant storage volume', STORAGE_DIR],
 ];
 

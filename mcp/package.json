@@ -10,6 +10,7 @@
   },
   "scripts": {
     "start": "node src/index.js",
+    "test": "node --test",
     "start:dev": "node node_modules/@modelcontextprotocol/inspector/cli/build/cli.js node src/index.js",
     "docs:ingest": "node scripts/ingest-docs.mjs",
     "docs:sources": "node scripts/list-sources.mjs",
@@ -31,7 +32,7 @@
   },
   "optionalDependencies": {
     "@huggingface/transformers": "4.2.0",
-    "@qdrant/js-client-rest": "1.18.0"
+    "@qdrant/js-client-rest": "1.21.0"
   },
   "devDependencies": {
     "@modelcontextprotocol/inspector": "0.22.0"

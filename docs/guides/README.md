@@ -46,6 +46,6 @@ runbooks.
 - [Shared Cache](../architecture/shared-cache.md) — Why every entity has
   exactly one writer, why reads fail open while queue writes fail closed, and
   the traps each rule in the design exists to avoid.
-- [Hybrid RAG design](../architecture/docs-rag.md) — Why the search layer is
+- [RAG design](../architecture/docs-rag.md) — Why the search layer is
   built the way it is, and — most importantly — what is deliberately kept
   **out** of the index.

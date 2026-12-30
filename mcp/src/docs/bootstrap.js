@@ -1,9 +1,9 @@
 /**
- * Startup wiring for the opt-in hybrid docs search:
+ * Startup wiring for the opt-in docs search:
  *   1. auto-start the local Qdrant container (if not already running)
- *   2. validate the index is actually present (Qdrant points + BM25 model)
- *   3. rebuild in the background if the index is missing/empty, or if the daily
- *      refresh is due
+ *   2. validate the index is actually present (Qdrant points)
+ *   3. rebuild in the background if the index is missing/empty, if it was built
+ *      with other embedding settings, or if the daily refresh is due
  *
  * Validating eagerly on startup (instead of only trusting the daily timer)
  * means a wiped Qdrant volume is detected and rebuilt before the user hits the
@@ -14,20 +14,20 @@
  */
 
 import { spawn } from 'child_process';
-import { existsSync } from 'fs';
 import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
 import { ensureQdrantRunning } from './qdrant-runtime.js';
 import { shouldIngest, markIngestSuccess } from './ingest-state.js';
 import { DocsQdrant } from './qdrant.js';
 import { EMBED_DIM } from './embedder.js';
+import { RECIPE } from './recipe.js';
+import { collectDocFiles, INDEXES } from './sources.js';
 import { logger } from '../utils/logger.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const MCP_ROOT = join(__dirname, '..', '..');
 const INGEST_SCRIPT = join(MCP_ROOT, 'scripts', 'ingest-docs.mjs');
-const INDEX_DIR = process.env.DOCS_RAG_INDEX_DIR || join(MCP_ROOT, '.docs-index');
-const BM25_PATH = join(INDEX_DIR, 'bm25-model.json');
+const WORKSPACE_ROOT = process.env.DOCS_RAG_WORKSPACE || join(MCP_ROOT, '..');
 
 /**
  * Ensure Qdrant is up, validate the index, and rebuild if needed (missing data
@@ -39,11 +39,11 @@ export async function bootstrapDocsSearch(config) {
   try {
     await ensureQdrantRunning(url);
   } catch (e) {
-    logger.warn(`[docs-rag] Qdrant auto-start failed: ${e.message}. docs_search will error until it's reachable.`);
+    logger.warn(`[docs-rag] Qdrant auto-start failed: ${e.message}. docs_search and find_work will error until it's reachable.`);
     return;
   }
 
-  const healthy = await isIndexHealthy(url);
+  const healthy = (await Promise.all(Object.values(INDEXES).map((index) => isIndexHealthy(url, index)))).every(Boolean);
   const stale = shouldIngest();
 
   if (healthy && !stale) {
@@ -52,29 +52,35 @@ export async function bootstrapDocsSearch(config) {
   }
 
   const reason = !healthy
-    ? 'index missing or empty (e.g. wiped Qdrant volume) — rebuilding now'
+    ? 'index missing, empty (e.g. wiped Qdrant volume) or built with other settings — rebuilding now'
     : 'daily refresh due — rebuilding in background';
   runIngestInBackground(url, reason);
 }
 
 /**
- * The index is healthy only if BOTH sides are present: the Qdrant alias points
- * at a non-empty collection AND the local BM25 model file exists. If either is
- * gone, search can't return correct results and we must rebuild.
+ * The index is healthy only if the Qdrant alias points at a non-empty collection
+ * AND its vectors come from the recipe this code embeds queries with: an index
+ * made with another model cannot answer, or answers in no useful order.
+ *
+ * An index with nothing to hold is healthy when it is empty: a new workspace has
+ * no specs or incidents yet.
  */
-async function isIndexHealthy(url) {
-  const bm25Ok = existsSync(BM25_PATH);
-  if (!bm25Ok) logger.warn(`[docs-rag] BM25 model missing at ${BM25_PATH}`);
+async function isIndexHealthy(url, index) {
+  if (collectDocFiles(WORKSPACE_ROOT, index.sources).length === 0) return true;
 
   let qdrantOk = false;
+  let recipe = null;
   try {
-    qdrantOk = await new DocsQdrant({ url, dim: EMBED_DIM }).isIndexReady();
+    const qdrant = new DocsQdrant({ url, dim: EMBED_DIM, alias: index.alias });
+    qdrantOk = await qdrant.isIndexReady();
+    if (qdrantOk) recipe = await qdrant.liveRecipe();
   } catch (e) {
-    logger.warn(`[docs-rag] Qdrant index health check failed: ${e.message}`);
+    logger.warn(`[docs-rag] ${index.tool}: Qdrant index health check failed: ${e.message}`);
   }
-  if (!qdrantOk) logger.warn('[docs-rag] Qdrant index missing or empty');
+  if (!qdrantOk) logger.warn(`[docs-rag] ${index.tool}: Qdrant index missing or empty`);
+  else if (recipe !== RECIPE) logger.warn(`[docs-rag] ${index.tool}: index built with "${recipe}", this code uses "${RECIPE}"`);
 
-  return bm25Ok && qdrantOk;
+  return qdrantOk && recipe === RECIPE;
 }
 
 /**

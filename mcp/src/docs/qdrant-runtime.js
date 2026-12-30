@@ -1,5 +1,5 @@
 /**
- * Auto-start the local Qdrant container for the opt-in hybrid docs search.
+ * Auto-start the local Qdrant container for the opt-in docs search.
  *
  * Deliberately engine-agnostic. Which container runtime a developer can use is
  * decided by their OS, their employer's licensing position on Docker Desktop,

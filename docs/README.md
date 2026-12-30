@@ -5,9 +5,9 @@ flows, and cross-service conventions.
 
 This directory is also the **primary corpus** for the workspace's AI context
 layer: an agent connected to the [MCP server](../mcp/README.md) can locate any
-section here with `docs_map` (always available) or `docs_search` (hybrid
-semantic + keyword retrieval). See
-[Hybrid RAG over the Team Documentation](./architecture/docs-rag.md) for how that
+section here with `docs_map` (always available), `docs_search` (by
+meaning and by exact name) or `find_work` (the same, over plans and records). See
+[RAG over the Team Documentation](./architecture/docs-rag.md) for how that
 works and why it is shaped the way it is.
 
 ---
@@ -32,7 +32,8 @@ Ordered by how they age, which is also how they should be read.
 - [guides](./guides/README.md) — Onboarding, local setup, tool configuration, and
   operational runbooks.
 
-**Records — true as of a date, and deliberately not updated afterwards.**
+**Records — true as of a date, and deliberately not updated afterwards.** Incidents,
+release runbooks and spikes are searched with `find_work`.
 
 - [incidents](./incidents/README.md) — Security and production incidents: what
   happened, whether it reached us, and what each person has to run.
@@ -47,12 +48,12 @@ Ordered by how they age, which is also how they should be read.
   demos and deep dives, aimed at teaching a teammate rather than answering a
   lookup.
 
-**Intent — describes what is planned, and is kept out of the search index.**
+**Intent — describes what is planned, and is searched with `find_work` only.**
 
 - [SPECs](./SPECs/README.md) — Feature specifications, for work big enough to
-  earn one. **Excluded from the search index**, and the README explains why that
-  matters more than it sounds.
-- [tasks](./tasks/README.md) — One-page plans for small work. Excluded for the
+  earn one. **Never in the results of `docs_search`**, and the README explains why
+  that matters more than it sounds.
+- [tasks](./tasks/README.md) — One-page plans for small work. Kept apart for the
   same reason: a plan and a description of something that exists are
   indistinguishable to retrieval.
 
@@ -72,7 +73,7 @@ without anyone noticing.
 | Debugging something across services | [Tracing a Request](./guides/tracing-a-request.md) |
 | Wondering how tracing works, or why it is so small | [Distributed Tracing](./architecture/distributed-tracing.md) |
 | Setting up the AI tooling | [MCP Server Guide](./guides/mcp-server.md) |
-| Wondering how the agent finds anything | [Hybrid RAG design](./architecture/docs-rag.md) |
+| Wondering how the agent finds anything | [RAG design](./architecture/docs-rag.md) |
 | Writing or reading a feature spec | [SPECs](./SPECs/README.md) |
 | Planning small work | [Task one-pagers](./tasks/README.md) |
 | Deciding how much process a piece of work earns | [Work Triage](../.ai/rules/work-triage.md) |
@@ -94,11 +95,11 @@ be found:
 - **Headings are chunk boundaries.** Every chunk carries its full heading path
   (`H1 > H2 > H3`) into its embedding, so a descriptive heading does more for
   retrieval than any amount of keyword stuffing in the body.
-- **One topic per section.** A section covering three things embeds as the
-  average of three things and ranks first for none of them.
-- **Spell out identifiers you want found.** The keyword half indexes
-  `role:workspace:team_lead` as a whole token *and* as its parts. Mentioning the
-  real value once beats describing it.
+- **One topic per section.** A result is one section. A section covering three
+  things makes the agent read all three to get at one.
+- **Spell out identifiers you want found.** `role:workspace:team_lead` is stored
+  as an exact name, and a question that holds a rare name gets the passages with
+  that name first. Mentioning the real value once beats describing it.
 - **Tables and code blocks are never split**, so a table is a safe way to carry
   dense factual content — it always retrieves whole.
 - **Date anything that expires.** A spike or an incident carries its date in the

@@ -212,7 +212,7 @@ are identical.
 ```bash
 cd mcp
 yarn qdrant status     # engine, container state, endpoint reachability
-yarn docs:health       # the index itself: alias, points, BM25, freshness, orphans
+yarn docs:health       # the index itself: alias, points, settings, freshness, orphans
 ```
 
 If `qdrant status` says reachable and `docs:health` is green, the runtime choice

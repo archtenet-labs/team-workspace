@@ -1,8 +1,8 @@
-# Hybrid RAG over the Team Documentation
+# RAG over the Team Documentation
 
-How the workspace makes its own markdown searchable by an AI agent: a local,
-hybrid (semantic + keyword) retrieval layer exposed as the `docs_search` MCP
-tool.
+How the workspace makes its own markdown searchable by an AI agent: a local
+retrieval layer that compares a question with the text word by word, exposed as two MCP tools:
+`docs_search` for how things work now, `find_work` for plans and past work.
 
 - **Operations and troubleshooting:** [Docs Search Operations](../guides/docs-rag-operations.md)
 - **What triggers a rebuild:** [Workspace Automation](../guides/workspace-automation.md)
@@ -20,20 +20,23 @@ differently from the query.
 
 The agent gets a tool it calls **before opening any file**: it asks *"where is X
 documented?"* and gets back a short ranked list of **pointers** — file path,
-heading path, line range, snippet, fused score — then reads the real file itself.
+heading path, line range, snippet, score — then reads the real file itself.
 
-Retrieval is **hybrid**:
+Two things decide the ranking:
 
-- **dense** vectors (embeddings) for meaning — *"how does login work?"* finds a
-  section titled *"M2M Authentication"*;
-- **sparse BM25** vectors for exact tokens — `role:workspace:team_lead`,
-  `OPERATIONAL_STATUS_TRANSITION`, service names, project IDs — which pure
-  embeddings blur together.
+- **Every word gets a vector.** A small local model turns a passage into one vector
+  **per token**, not one vector for the whole text. A passage scores well when each word
+  of the question finds something close in it: *"how does login work?"* finds a section
+  titled *"M2M Authentication"*, and one sentence that answers is enough, however long the
+  passage around it is.
+- **Rare exact names come first.** When the question holds a name such as
+  `OPERATIONAL_STATUS_TRANSITION`, and only a few passages contain it, those passages lead
+  the list.
 
-Both live in one Qdrant collection and are fused server-side with **Reciprocal
-Rank Fusion**. Everything runs **locally and in-process**: ONNX embeddings inside
-Node, Qdrant in a local container. No Python, no cloud API, no data leaving the
-machine.
+What the model reads is the section's **heading path, then its body**. The vectors live
+in a Qdrant collection, and Qdrant does the comparing. Everything runs **locally**: the
+model inside Node (ONNX), Qdrant in a local container. No Python, no cloud API, no data
+leaving the machine.
 
 It looks after itself: the index rebuilds when docs change on pull, at most once
 a day otherwise, and self-heals if the Qdrant volume is wiped. Rebuilds are
@@ -42,7 +45,7 @@ isolated** — off by default, and when it breaks, only this one tool breaks.
 
 ---
 
-## Why hybrid, and why small
+## Why one small model, and no keyword index
 
 Three properties of a team-docs corpus drive every decision below. If your
 corpus differs, revisit these first.
@@ -50,15 +53,19 @@ corpus differs, revisit these first.
 **It is a routing problem, not a scale problem.** A few thousand chunks is
 nothing. The consumer is already a strong LLM that can judge relevance itself
 and issue query variants. Retrieval does not need to be clever — it needs to be
-a **precise router**. That rules out rerankers, query-rewriting layers and
-multi-stage pipelines: they add latency and failure modes for no measurable gain
-at this size.
+a **precise router**. That rules out query-rewriting layers and multi-stage
+pipelines: they add latency and failure modes. A second embedding model was measured
+beside this one. It put the right section first for 66 of 82 questions instead of 59, for
+twice the memory in every agent session, and the answer was in the top five almost as
+often without it: 75 questions instead of 76. We left it out.
 
 **It is identifier- and table-heavy.** Role values, env var names, market codes,
-file paths, project IDs. Dense embeddings compress these into a semantic
-neighbourhood where `role:workspace:team_lead` and `role:workspace:regional_admin`
-look nearly identical. Exact token matching is not a nice-to-have here; it is
-what keeps answers correct. Hence the BM25 half.
+file paths, project IDs. One vector for a whole passage blurs them:
+`role:workspace:team_lead` and `role:workspace:regional_admin` look nearly identical.
+The usual answer is a keyword index (BM25) beside the embeddings, and this workspace had
+one. With a vector per token it no longer pays. It added nothing to the answers to questions
+in plain words, made them worse with more weight, and was a second artefact that had to match the index. What it was needed
+for is exact names, and [one rule](#exact-names) does that better.
 
 **Hand-maintained index files drift.** A `docs/README.md` full of links rots the
 moment a file is renamed. Any tool that reads *the real files* on every ingest
@@ -68,10 +75,14 @@ is immune to that class of rot.
 
 ## Two tools, deliberately layered
 
+The two layers are an outline and a search. The search comes as a pair of tools over
+two separate corpora, so that a plan never answers a question about the present.
+
 | Tool | What it returns | Infra needed | Always on? |
 | --- | --- | --- | --- |
 | `docs_map` | Table of contents of `docs/`: every file → H2/H3 sections → line ranges + a one-line summary each | none | ✅ yes |
-| `docs_search` | Hybrid ranked section pointers across the **whole** curated corpus | embedding model + Qdrant | ⛳ opt-in (`DOCS_SEARCH_ENABLED`) |
+| `docs_search` | Ranked section pointers across the curated corpus of how things work **now** | embedding model + Qdrant | ⛳ opt-in (`DOCS_SEARCH_ENABLED`) |
+| `find_work` | The same pointers, each with its `kind`, across specs, task plans, release runbooks, spikes and incidents | the same | ⛳ the same switch |
 
 `docs_map` is the zero-dependency fallback. It parses markdown headings on
 demand (milliseconds) and is *always* available, so a team gets most of the
@@ -79,7 +90,7 @@ value with no infrastructure at all. It is also the honest answer to *"do we
 even need RAG?"* — ship `docs_map` first, use it, and only then build
 `docs_search` for the conceptual queries an outline cannot route.
 
-Both obey the same contract: **pointers, not prose.** Neither tool answers the
+All obey the same contract: **pointers, not prose.** No tool answers the
 question. They locate the section; the agent reads the file and answers. This
 keeps the retrieval layer dumb, debuggable, and free of the
 "summarise-then-hallucinate" failure mode.
@@ -95,24 +106,25 @@ the wider curated corpus below.
         ┌───────────────────── AI agent (Claude, Kiro, Cline…) ───────────────┐
         │                    calls tools over MCP (stdio)                     │
         └──────────────┬───────────────────────────────────────┬──────────────┘
-                       │ docs_search(query, limit)             │ docs_map(filter)
+                       │ docs_search / find_work (query, limit)│ docs_map(filter)
                        ▼                                       ▼
    ┌────────────────────────────────────────────┐   ┌──────────────────────────┐
    │ QUERY PATH  (src/docs/search.js)           │   │ OUTLINE PATH (tools.js)  │
-   │ 1. embedQuery()   → dense 768-d vector     │   │ walk docs/ → headings →  │
-   │ 2. bm25.encodeQuery() → sparse vector      │   │ table of contents        │
-   │ 3. qdrant.hybridSearch() → RRF fusion      │   │ (no deps, no state)      │
-   │ 4. map points → {path, heading, lines, …}  │   └──────────────────────────┘
+   │ 1. embedQuery()  → one vector per token    │   │ walk docs/ → headings →  │
+   │ 2. exactNames()  → names in the question   │   │ table of contents        │
+   │ 3. qdrant.search() → passages, by MaxSim   │   │ (no deps, no state)      │
+   │ 4. bestSections() → {path, heading, …}     │   └──────────────────────────┘
    └───────────────┬────────────────────────────┘
-                   │ query ALIAS "workspace_docs"
+                   │ query ALIAS "workspace_docs" or "workspace_work"
                    ▼
         ┌──────────────────────┐   blue-green   ┌──────────────────────────────────┐
         │ Qdrant               │◄───────────────│ INGEST PATH                      │
-        │ 1 collection         │  alias swap    │ (scripts/ingest-docs.mjs)        │
-        │ • dense  (768, cos)  │                │ collect → chunk → fit BM25 →     │
-        │ • lexical (sparse)   │                │ embed → upsert → swap → cleanup  │
-        │ • payload per chunk  │                └──────────────────────────────────┘
-        └──────────────────────┘                              ▲
+        │ 1 collection / index │  alias swap    │ (scripts/ingest-docs.mjs)        │
+        │ • tokens (128 each)  │                │ collect → redact → chunk →       │
+        │ • names in the chunk │                │ embed what changed →             │
+        │ • payload per chunk  │                │ upsert → swap → cleanup          │
+        └──────────────────────┘                └──────────────────────────────────┘
+                                                              ▲
                                                               │ five triggers
                                           startup self-heal · daily staleness ·
                                           git post-merge/post-rewrite hooks ·
@@ -123,12 +135,16 @@ Each module is one responsibility, which is what makes the design portable:
 
 | File | Responsibility |
 | --- | --- |
-| `mcp/src/docs/sources.js` | Corpus definition: which files feed the index |
+| `mcp/src/docs/sources.js` | Corpus definition: which files feed which of the two indexes |
+| `mcp/src/docs/redact.js` | Takes secrets out of a file before anything is indexed |
 | `mcp/src/docs/chunker.js` | Heading-aware markdown chunking, atomic tables/code |
-| `mcp/src/docs/bm25.js` | Sparse lexical encoder: tokenizer + BM25 fit/encode |
-| `mcp/src/docs/embedder.js` | Dense embeddings via Transformers.js (ONNX, in-process) |
-| `mcp/src/docs/qdrant.js` | Client, hybrid query, blue-green alias lifecycle, retries |
-| `mcp/src/docs/search.js` | Query-time orchestration (`docs_search`) |
+| `mcp/src/docs/passage.js` | The text the model reads: heading path, then body |
+| `mcp/src/docs/names.js` | Finds the exact names in a passage and in a question |
+| `mcp/src/docs/embedder.js` | One vector per token, via Transformers.js (ONNX, in-process) |
+| `mcp/src/docs/recipe.js` | The settings a vector was made with, and which stored vectors can be reused |
+| `mcp/src/docs/qdrant.js` | Client, query, blue-green alias lifecycle, retries |
+| `mcp/src/docs/ranking.js` | From passages to sections: rare names first, one result per section |
+| `mcp/src/docs/search.js` | Query-time orchestration (`docs_search`, `find_work`) |
 | `mcp/src/docs/bootstrap.js` | Startup: auto-start Qdrant, validate index, auto-rebuild |
 | `mcp/src/docs/qdrant-runtime.js` | Auto-start the local Qdrant container |
 | `mcp/src/docs/ingest-state.js` | Daily-refresh bookkeeping |
@@ -155,10 +171,11 @@ Each entry is one of four shapes:
 { base, match: 'all' }            // every *.md under base (recursive)
 { base, match: 'readme' }         // every README.md under base (recursive)
 { base, match: 'readme', depth }  // README.md limited to `depth` dir levels
-// any `base` entry also accepts `exclude: ['dirName', …]`
+// any `base` entry also accepts `exclude: ['dirName', …]` and `omit: ['file.md', …]`
 ```
 
-Inspect the resolved list at any time — it is instant, and it is the only way to
+There are two such lists: `SOURCES` for `docs_search` and `WORK_SOURCES` for
+`find_work`. Inspect both, resolved to files, at any time — it is instant, and it is the only way to
 see what a `depth` or `exclude` rule actually did:
 
 ```bash
@@ -179,10 +196,18 @@ stripped of "…according to a plan from last quarter".
 
 ### What this workspace deliberately keeps out
 
-| Excluded | Why |
+Out of `docs_search`, and searched with `find_work` instead:
+
+| Kept apart | Why |
 | --- | --- |
 | **Feature specs** (`docs/SPECs/`) | Describe *intent*, not reality — see below |
-| **Task documents** | Same, plus they are numerous and short-lived |
+| **Task documents** (`docs/tasks/`) | Same, plus they are numerous and short-lived |
+| **Release runbooks, spikes, incidents** | True on one day, and written in the present tense of that day |
+
+Out of both:
+
+| Excluded | Why |
+| --- | --- |
 | **Agent skills** (`.ai/skills/`, and every mirror) | Instructions *to* an agent, not knowledge *about* the system |
 | **`CHANGELOG.md`** (anywhere) | Rewritten by CI on every pipeline; never searched |
 | **Scaffolding templates** (`_template/`) | Placeholder prose that matches structural queries |
@@ -220,22 +245,27 @@ plan or a description. That erases the entire value of a pointer-based
 retrieval layer, whose premise is that a ranked pointer is cheap enough to act
 on.
 
-**What to do instead.** Specs stay in the repo and stay valuable — an agent
-pointed at [`docs/SPECs/`](../SPECs/README.md) reads them directly, *knowing*
-what they are. They simply must not compete with reference documentation in one
-undifferentiated ranked list.
+**What to do instead.** Specs stay in the repo and stay findable, through a tool
+of their own. `find_work` searches a **separate collection**: specs, task plans,
+release runbooks, spikes and incidents. The caller chooses between *"what is
+true?"* and *"what is planned, or was done?"*, and every `find_work` result names
+its kind. The two never compete in one undifferentiated ranked list.
+
+The example in this repository shows why. Ask `docs_search` what happens when a
+price changes during checkout, and the answer is the 409 that customers get today.
+Ask `find_work` whether anybody wants to change that, and the answer is
+[TW-42](../SPECs/TW-42-price-lock/README.md), a plan to hold the price. In one
+list, the plan would answer the first question too, with more detail and no hint
+that it was never built.
 
 Note where they live: **inside `docs/`, not in a tool's directory.** Editors and
 assistants change; specifications outlive them, so they belong with the rest of
-the team's knowledge. Keeping them out of the index is a *retrieval* decision,
-expressed as `exclude: ['SPECs']` on the `docs` entry — not a statement that
-they are second-class documents. If you genuinely need to search them, index them into a **separate
-collection behind a separate tool** (`specs_search` next to `docs_search`), so
-the caller chooses between "what is planned?" and "what is true?" rather than
-being handed a blend of both with no way to tell which is which.
+the team's knowledge. Keeping them out of `docs_search` is a *retrieval* decision,
+expressed as an `exclude` on the `docs` entry — not a statement that
+they are second-class documents.
 
-The same reasoning applies to meeting notes, ADR drafts, incident post-mortems
-about since-fixed bugs, and migration runbooks: **recency and specificity are
+The same reasoning applies to incident write-ups about since-fixed bugs, runbooks
+of past releases, meeting notes and ADR drafts: **recency and specificity are
 not relevance.** A high-detail historical or hypothetical document is exactly
 what a naive corpus over-retrieves, because detail is what embeddings reward.
 
@@ -303,8 +333,16 @@ priority order:
 2. **Tables and fenced code blocks are atomic** — never split, even when that
    overshoots the size cap.
 3. Oversized sections sub-split **on paragraph boundaries only**.
-4. Every chunk carries its **full heading path** (`H1 > H2 > H3`), so a
-   three-line paragraph still brings topical context into its embedding.
+4. Every chunk carries its **full heading path** (`H1 > H2 > H3`), and the path is
+   the first line of the text that is embedded (`passage.js`), so a three-line
+   paragraph still brings its topic with it.
+
+Check rule 4 in your own code rather than in its documentation. This page claimed it
+from the start, while the ingest indexed the body alone and kept the path for
+display. Nothing failed. The results were plausible, and the evaluation of the day
+counted files, so it could not see that the right file often came with the wrong
+section. What the fix changed is measured in
+[Evaluating Retrieval Quality](../guides/docs-rag-evaluation.md#worked-example-the-heading-path-that-was-never-indexed).
 
 Rule 2 matters most and is the single most important thing to copy. **A
 half-table chunk reads as complete.** The agent retrieves a status table cut off
@@ -317,8 +355,10 @@ plausible, semantically wrong.
 precisely so rule 2 can win.
 
 Chunk payload stored per point: `filePath`, `headingPath`, `text`, `startLine`,
-`endLine`. The line range is what lets the agent read exactly the right slice of
-the file afterwards.
+`endLine`, `names`, `hash` and `recipe`, plus `kind` in the `find_work` index. The line range
+is what lets the agent read exactly the right slice of the file afterwards; the hash
+and the recipe are what let the next ingest
+[reuse the vectors](#6-ingestion-end-to-end).
 
 ### 2. Local embedding generation — ONNX, in-process, no Python
 
@@ -327,25 +367,34 @@ does not. `@huggingface/transformers` runs ONNX models directly in Node via the
 `onnxruntime-node` backend: one npm dependency, no sidecar process, no HTTP hop,
 no Python toolchain on developer machines.
 
-**Model:** `Snowflake/snowflake-arctic-embed-m-v1.5` — Apache-2.0, 768
-dimensions, strong on technical documentation and identifiers. The int8 (`q8`)
-ONNX weights are ~106 MB on disk. A smaller fallback is
-`Xenova/bge-small-en-v1.5` (384 dims — `DOCS_RAG_DIM` and the Qdrant collection
-size must change to match).
+**Model:** `lightonai/LateOn` — Apache-2.0, English, trained for search. The `int8` ONNX
+weights are ~150 MB on disk. It did better than thirteen others that run the same way, on
+questions about this documentation; how that was measured is in the
+[evaluation guide](../guides/docs-rag-evaluation.md#worked-example-choosing-the-model).
 
-Five non-obvious details, each of which costs a day if you get it wrong:
+Seven non-obvious details, each of which costs a day if you get it wrong:
 
-- **The query prefix applies to queries only, never to passages.** Omitting it
-  does not error — it silently lowers recall. This is the easiest thing in the
-  whole build to get wrong and never notice.
-- **`normalize: true`** yields unit vectors, so cosine similarity is a plain dot
-  product. Pair it with `Distance.Cosine` on the collection.
+- **A question and a passage are marked differently.** This model expects `[Q]` and `[D]`
+  in front, other models a sentence in front of the question only. A missing marker raises
+  no error, it silently lowers recall.
+- **Check what the tokenizer cuts.** This model's tokenizer file says 299 tokens, and
+  Transformers.js stops there whatever `max_length` you pass, without a word. 89 of the 767
+  passages were longer, so their ends could not be found. `embedder.js` never asks it to
+  truncate, and sends a long passage through the model in pieces.
+- **Each passage is embedded on its own.** A batch pads every text to the longest
+  one, and the `int8` model picks its integer scale from the whole padded input, so
+  the same passage gets slightly different vectors depending on its neighbours. Alone,
+  a passage always gets the same vectors, which is what makes them safe to
+  reuse. It is faster too: there is no padding to compute.
 - **Quantization is selected via `dtype`**, not the v2-era `{ quantized: true }`.
   Passing the old option is accepted and ignored, giving you fp32 weights and 4×
   the memory with no warning.
+- **The revision is pinned, and the model is code, not configuration.** Its markers,
+  vector size and punctuation list belong together. A variable that changes only the name
+  leaves the rest wrong, and nothing fails.
 - **The model is a lazy singleton.** One promise, loaded on first use, reused for
   the life of the process. Loading per call would be catastrophic (~1 s each).
-- **Progress must be surfaced.** A first run downloads hundreds of MB; without a
+- **Progress must be surfaced.** A first run downloads the weights; without a
   `progress_callback` that is a silent multi-minute freeze that looks like a
   hang, and people kill it.
 
@@ -355,78 +404,110 @@ Pre-warm the cache on a fresh machine so the first real query isn't slow:
 cd mcp && yarn docs:download-model
 ```
 
-### 3. Sparse BM25 — the keyword half, in-house
+### 3. One vector per token — late interaction
 
-Qdrant's full-text payload index is a **filter, not a ranker**, so the lexical
-side is a **sparse vector of BM25 term weights** that Qdrant scores by dot
-product. The weight split is the trick that makes it exact BM25:
+Most embedding models give a text **one** vector. A passage about three things gets the
+average of the three, and a sentence that answers the question is a small part of it. The
+longer the passage, the more of it is averaged away.
 
-- **documents** carry the full BM25 weight (IDF × term saturation × length
-  normalisation);
-- **queries** carry `1.0` per known term.
+A **late-interaction** model (ColBERT is the first of the family) keeps one short vector
+per token, and the comparison happens at search time:
 
-So `dot(query, document)` reproduces the standard BM25 score, with no
-special-casing at query time.
+1. for each token of the question, find the most similar token of the passage;
+2. add these similarities up. That sum, **MaxSim**, is the passage's score.
 
-**The tokenizer is where the value is.** A standard word tokenizer destroys
-exactly the tokens this corpus is made of. Ours preserves identifier punctuation
-**and** additionally emits the split sub-tokens, so both `role:workspace:team_lead`
-and its parts are searchable.
+Each vector is made with the whole passage in view, so *cache* beside *Redis* and *cache*
+beside *browser* are different vectors: this is not keyword matching. But every word of the
+question has to find its own evidence, which is what a routing problem needs.
 
-The BM25 model (vocabulary → term id + IDF, plus average document length) is
-**corpus-wide**, so it must be fit during ingestion, serialized, and reloaded at
-query time. It lives at `mcp/.docs-index/bm25-model.json`.
+The method, and not only a newer model, makes the difference. The same team published
+two models trained on the same data, one with a vector per token and one with a vector per
+passage. On the 120 questions used for choosing, the first put the right section first for
+85, the second for 75.
 
-That file is the one piece of local state the query path depends on besides
-Qdrant — which is why the startup health check validates it explicitly, and why
-it is the main blocker for a shared remote Qdrant (see
-[the BM25 blocker](#the-one-non-obvious-blocker-the-bm25-model)).
+The price is storage and arithmetic: this corpus has about 165 vectors per passage instead
+of one. For 800 passages that is about 110 MB on disk and a few milliseconds per search.
 
-### 4. Storage — one collection, two named vectors
+### 4. Storage — one collection, one point per passage
 
-Each chunk is a single Qdrant point holding **both** vectors and the payload:
+Each index is one collection. Each chunk is a single Qdrant point holding its token
+vectors and the payload:
 
 ```jsonc
 {
-  "vectors":        { "dense":   { "size": 768, "distance": "Cosine" } },
-  "sparse_vectors": { "lexical": {} },
-  "on_disk_payload": true
+  "vectors": {
+    "tokens": {
+      "size": 128,
+      "distance": "Dot",                                 // the vectors have length 1
+      "datatype": "float16",                             // half the space, the same score
+      "multivector_config": { "comparator": "max_sim" }, // Qdrant computes MaxSim itself
+      "hnsw_config": { "m": 0 }                          // no approximate index: compare with everything
+    }
+  }
 }
 ```
+
+**No approximate index.** Comparing with every passage is exact and takes a few
+milliseconds at this size, while a graph over every token vector is expensive to build. It
+stops being the right choice somewhere in the tens of thousands of passages. The usual next
+step there is a first selection with one vector per passage, and MaxSim over the few hundred
+that survive.
 
 Point ids are **deterministic** — a SHA-1 of `filePath#headingPath#startLine`
 formatted as a UUID — so re-ingestion upserts in place instead of duplicating.
 Idempotency is what makes a re-ingest safe to trigger from a git hook, a daily
 timer, and a human, all without coordination.
 
-### 5. The hybrid query — RRF fusion, server-side
+### 5. The query — every passage, then exact names
 
-Two `prefetch` branches, each pulling `limit × 4` candidates, fused by Qdrant
-with `{ fusion: 'rrf' }`.
+`qdrant.js` sends one request with several searches in it: the question against every
+passage, and for each exact name in the question, against the passages that hold that name.
+`ranking.js` makes one list of them:
 
-**Why RRF and not a weighted score blend:** cosine similarity (0…1, tightly
-clustered near the top) and BM25 (unbounded, corpus-dependent) live on
-incomparable scales. Any weighted sum needs calibration that drifts as the
-corpus changes. RRF merges by **rank**, so it needs no calibration at all — it
-is the correct default, not a shortcut. A cross-encoder reranker buys nothing at
-this size with an LLM doing final judgement.
+1. passages that hold a **rare name** of the question, the ones with more of the names first;
+2. everything else by score;
+3. **one result per section**, its best passage. A long section is several passages, and
+   without this rule it can fill all five places.
+
+Ties are settled by point id: the same question gives the same list every time.
+
+**Why no reranker:** a cross-encoder that reads the question together with each of the first
+results is the usual way to a better order. Three small ones were tried behind the earlier
+search. The best one helped, and added about half a second to each search. Comparing word by
+word gives a better order without that wait.
+
+#### Exact names
+
+A model that compares meaning has little to say about `FLUSHALL`. So the ingest stores the
+names each passage contains, and a search puts a passage first when it holds a name from the
+question that **at most five passages hold**. A name that is everywhere says nothing about
+which passage answers, and changes nothing.
+
+`names.js` calls a word a name when ordinary writing would not produce it: `_`, `:`, `/` or
+`.` inside, a capital after a small letter, or only capitals. Two hundred names were taken
+from this documentation and searched for, each on its own. A passage that holds the name came
+first for 175 of them and was in the top five for 192. For the BM25 and embeddings pair this
+workspace had before, it was 131 and 187.
+
+#### What comes back
 
 The response is deliberately minimal — pointers plus a 200-character snippet:
 
 ```json
 {
-  "score": 0.5,
+  "score": 0.889,
   "filePath": "docs/architecture/api-contracts.md",
-  "heading": "API Contracts > Error Handling",
-  "lines": "42-58",
-  "snippet": "All services return errors in a shared envelope…"
+  "heading": "API Contracts > Response Format",
+  "lines": "117-140",
+  "snippet": "All responses follow this envelope: …"
 }
 ```
 
 `limit` defaults to 5, capped at 20. The snippet exists to let the agent decide
-*whether to open the file*, not to answer from.
+*whether to open the file*, not to answer from. The score is the average over the words of the
+question, near 1 when every word has a match.
 
-See the fusion in action, and which half is carrying each result:
+Run the same search from the terminal, and see which names it found:
 
 ```bash
 cd mcp && yarn docs:query --explain "how do services report errors"
@@ -434,13 +515,26 @@ cd mcp && yarn docs:query --explain "how do services report errors"
 
 ### 6. Ingestion end to end
 
-`scripts/ingest-docs.mjs`: **collect → chunk → fit BM25 → embed → upsert →
-atomic alias swap**, with per-batch progress and ETA.
+`scripts/ingest-docs.mjs`: **collect → redact → chunk → embed what changed →
+upsert → atomic alias swap**, with progress. It runs once for `docs_search` and once for
+`find_work`.
 
-Note the ordering: **BM25 is fit and written before any embedding starts.** It
-depends on the whole corpus, so it cannot be produced incrementally. It is also
-why the BM25 file and the Qdrant collection are a *matched pair* — a vocabulary
-from one corpus version scoring vectors from another silently degrades ranking.
+**Secrets are taken out first.** `redact.js` replaces private keys, provider tokens
+and the password in a URL before the text is chunked, so neither the index nor a
+snippet can repeat one. The ingest names the file and the kind of secret, never the
+value: a secret in a committed file is already leaked, and has to be rotated.
+
+**Only changed passages are embedded.** Every point stores a hash of its passage and
+the recipe its vectors were made with: model, revision, `dtype`, dimensions and passage
+format. The next ingest reads the live collection and reuses the vectors of each passage whose
+hash and recipe both match. Change any part of the recipe and everything is embedded
+again, without anybody having to remember to ask for it; `yarn docs:ingest --full`
+forces the same.
+
+This works because a passage's vectors depend on that passage and nothing else. A keyword
+index is different: its weights depend on the whole corpus, so it is fit again on every run
+and has to match the collection it was made with. Without one, the Qdrant collection is the
+whole index, and there is nothing beside it that can be from another day.
 
 ---
 
@@ -505,9 +599,10 @@ leaked. The alias never moved, so the old index is still serving.
 
 A process killed hard (Ctrl+C, machine sleep, OOM) never reaches its `catch`, so
 the partial collection survives. `sweepOrphans()` runs **both** at the start of
-every ingest and after every successful swap, deleting any `workspace_docs_*`
-collection that isn't the live target, the current ingest target, or the
-bootstrap.
+every ingest and after every successful swap, deleting any build of its own index
+(`workspace_docs_<timestamp>`) that isn't the live target, the current ingest
+target, or the bootstrap. The name is matched exactly, so one index never sweeps
+away the other's builds.
 
 The generalised lesson: **any blue-green scheme needs a sweeper**, not just a
 happy-path cleanup — the failure that leaks is by definition the one that
@@ -545,7 +640,7 @@ it behind three misleading warnings.
 yarn --cwd mcp docs:health
 ```
 
-One alias, one collection, timestamp matching the last ingest. Anything else —
+One alias and one collection per index, timestamps matching the last ingest. Anything else —
 two collections, or an alias pointing at yesterday's timestamp — tells you
 precisely which stage failed.
 
@@ -557,21 +652,21 @@ The feature is opt-in and isolated, which is what makes it acceptable to ship
 into a server everyone depends on for GitLab, Jira, Grafana and Mongo tooling.
 
 1. **Feature-flagged, off by default** (`DOCS_SEARCH_ENABLED`).
-2. **When disabled, the tool does not exist.** It is omitted from `ListTools`,
-   so the model never sees it and cannot call it — no "tool failed" turns, no
+2. **When disabled, the search tools do not exist.** They are omitted from
+   `ListTools`, so the model never sees them and cannot call them — no "tool failed" turns, no
    wasted context.
 3. **Blast radius is contained.** `@huggingface/transformers` and
    `@qdrant/js-client-rest` are declared as **`optionalDependencies`** and
    loaded via dynamic `import()` at first use. If the model is missing, or
    Qdrant is down, or the container engine doesn't exist on this machine, **only
-   `docs_search` fails** — every other tool is untouched, and `docs_map` keeps
+   `docs_search` and `find_work` fail** — every other tool is untouched, and `docs_map` keeps
    working with no dependencies at all.
 4. **Errors are values, not exceptions.** Every tool returns
    `{ success, data, message }`, so a failure is a readable message the agent can
    act on ("Run `yarn docs:ingest` first") rather than a protocol-level error.
 
 The three-layer laziness is deliberate: heavy deps import on first *enabled
-startup*, the BM25 model and Qdrant connection initialise on first *query*, and
+startup*, the Qdrant connection initialises on first *query*, and
 the ONNX session loads on first *embed*. A server that is enabled but never
 searched pays almost nothing.
 
@@ -585,10 +680,10 @@ developer machine. Short answer: it does not hurt.
 | State | CPU | GPU | RAM added | Frequency |
 | --- | --- | --- | --- | --- |
 | Feature disabled | 0 | 0 | 0 | — |
-| Enabled, idle | ~0% | 0 | ~176 MB (after first search) | continuous |
+| Enabled, idle | ~0% | 0 | ~500 MB (after first search) | continuous |
 | Single query | sub-second | 0 | no growth | per query |
-| First search (cold ONNX load) | brief blip | 0 | +176 MB | once per server start |
-| Background ingest | several cores | 0 | ~176 MB in a **child**, freed on exit | ≤ 1×/day + on doc pulls |
+| First search (cold ONNX load) | brief blip | 0 | +500 MB | once per server start |
+| Background ingest | several cores, while it embeds changed passages | 0 | ~1 GB in a **child**, freed on exit | ≤ 1×/day + on doc pulls |
 
 **GPU: none, ever.** `onnxruntime-node` uses the CPU execution provider. No
 CUDA, no WebGPU (browser-only), no drivers, no contention with anything else the
@@ -598,13 +693,13 @@ developer is doing.
 not pressure V8's GC, and it does not grow with use.
 
 **Two processes load the model; don't double-count.** The long-lived MCP server
-loads it lazily on the first `docs_search` and holds it until restart. The
+loads it lazily on the first search and holds it until restart. The
 short-lived ingest child loads its **own** copy, embeds the corpus, and exits,
 releasing it.
 
-**Qdrant storage is almost entirely fixed overhead, not your data** — per-segment
-payload-store pre-allocation plus WAL. Budget by *segment count*, not corpus
-size; a much larger corpus barely moves the number.
+**Qdrant storage grows with the corpus.** A vector per token is about 40 KB per passage in
+`float16`. With Qdrant's own files, the 800 passages of this workspace take about 110 MB. It is
+the real price of this design, and at the size of a team's documentation a small one.
 
 **Network:** the model download on first use, then nothing. Fully
 offline-capable afterwards; `TRANSFORMERS_OFFLINE=1` enforces it.
@@ -615,8 +710,6 @@ offline-capable afterwards; `TRANSFORMERS_OFFLINE=1` enforces it.
 | --- | --- |
 | `DOCS_SEARCH_ENABLED=false` | turn it all off; `docs_map` still works at zero cost |
 | `OMP_NUM_THREADS` | cap ONNX threads — bounds the ingest CPU spike, trading speed |
-| `DOCS_RAG_BATCH` (32) | smaller batches → lower peak memory/CPU per step |
-| `DOCS_RAG_DTYPE` (`q8`) | int8 keeps RAM/CPU low; `fp32` is heavier and unnecessary here |
 | 24 h refresh window | the only recurring spike; can be widened |
 
 ---
@@ -626,20 +719,21 @@ offline-capable afterwards; `TRANSFORMERS_OFFLINE=1` enforces it.
 Stated plainly, because a design that only lists strengths is not useful to
 someone deciding whether to adopt it.
 
-1. **No incremental indexing.** Every rebuild re-embeds the whole corpus.
-   Blocked on BM25 being corpus-wide: IDF and average document length change
-   with any edit, so a single-chunk update needs a refit. Fine at a few thousand
-   chunks; the first thing to fix at 50k.
+1. **Every ingest writes a whole new collection.** Unchanged passages keep their
+   vectors, so the expensive part is limited to what changed, but every point is
+   still written again. That is a choice, not a need: no passage depends on another, so
+   changed points could be updated in place. Fine at a few thousand chunks; the first
+   thing to look at beyond that.
 2. **Local edits are not picked up automatically.** Triggers are git activity
    and staleness, not the filesystem. Run `yarn docs:ingest` after editing docs
    you want searchable right now. This is a conscious trade: a file watcher
    would either debounce into minute-long delays anyway or thrash a multi-minute
    CPU job on every keystroke.
-3. **Every developer re-embeds the same corpus.** Wasteful, and it means two
+3. **Every developer embeds the same corpus once, and every change to it.** Wasteful, and it means two
    machines can hold slightly different indexes. See
    [Scaling](#scaling-when-to-move-the-index-off-developer-machines).
-4. **English-only tokenisation.** `tokenize()` assumes ASCII-ish identifiers and
-   Latin script. Fine for this corpus; would need work for CJK content.
+4. **English only.** The model is trained on English, and `names.js` assumes ASCII
+   names. Its authors publish a multilingual version, mLateOn, which was not measured here.
 5. **No access control.** Correct today — local stdio MCP, local Qdrant, no
    network exposure — but it is the first thing that changes when Qdrant becomes
    shared.
@@ -670,7 +764,7 @@ is worth recognising *before* everyone is quietly annoyed.
 
 | Signal | Why it matters |
 | --- | --- |
-| **A full rebuild takes long enough to notice** | Every developer pays the same CPU cost to produce a byte-identical index. At a 10-minute rebuild nobody minds; at 30 it becomes a thing people complain about, then disable. |
+| **A full rebuild takes long enough to notice** | Every developer pays it on the first ingest and after a change of model, to produce the same index. At 10 minutes nobody minds; at 30 it becomes a thing people complain about, then disable. |
 | **Rebuild spikes interrupt people** | The ingest is several cores for its duration. On a constrained laptop, mid-morning is the wrong time to find that out. |
 | **Machines disagree** | Two developers with differently-timed rebuilds get different search results for the same question, which is confusing in a way that is hard to even describe out loud. |
 | **The corpus spans repos not everyone clones** | A partial checkout produces a partial index, silently. Colleagues get different answers and nobody knows why. |
@@ -691,10 +785,9 @@ Centralising is not the only lever, and the others cost far less:
 2. **Widen the refresh window.** The 24-hour ceiling is a default, not a law.
 3. **Cap ONNX threads** with `OMP_NUM_THREADS` so the ingest spike stops being
    noticeable, trading rebuild speed for a machine that stays responsive.
-4. **Incremental indexing.** Re-embedding only changed chunks is the real fix
-   for rebuild cost, and it is blocked on BM25 being corpus-wide — IDF and
-   average document length change with any edit. Worth building at a corpus
-   where full rebuilds genuinely hurt; not before.
+4. **Check that vectors are being reused.** The last lines of an ingest say how many
+   passages were embedded and how many reused. After a small edit nearly all should
+   be reused; if they are not, something in the recipe differs between runs.
 
 If the signals persist after these, move up the ladder below — one step at a time.
 
@@ -728,11 +821,11 @@ Promote Qdrant to a single shared instance and make CI the only writer:
   stays private, with no public ingress.
 - **The MCP server stays local.** It is still the stdio process each developer's agent
   starts from the workspace config, and every GitLab, Jira, Grafana and MongoDB call still
-  runs under that developer's own credentials from their `.env`. Only the `docs_search`
+  runs under that developer's own credentials from their `.env`. Only the search
   query crosses the network. This is what makes step 1 cheap: nothing about identity
   changes.
-- **Queries are still embedded on the laptop.** Qdrant stores and fuses vectors; it does not
-  compute them. The query's dense vector comes from the same local model, so a laptop still
+- **Queries are still embedded on the laptop.** Qdrant stores and compares vectors; it does not
+  compute them. The query's vectors come from the same local model, so a laptop still
   downloads it and loads it on first search — it just never ingests.
 - **Set `QDRANT_ENGINE=external`** on developer machines, so nothing tries to
   start or repair a shared instance locally. See
@@ -761,24 +854,19 @@ Being honest about the trade, because it is a real one:
 - **A local escape hatch is still required.** Someone editing docs needs to
   search their own edits before merging. Keep local mode working and switchable.
 
-#### The one non-obvious blocker: the BM25 model
+<a id="the-one-non-obvious-blocker-the-bm25-model"></a>
 
-Query time needs the BM25 model to encode the query's sparse vector, and today
-it is a **local file written by ingest**. Once ingest runs in CI, laptops will
-not have it — and a vocabulary from one corpus version scoring vectors from
-another does not error, it silently degrades ranking.
+#### What the code still needs
 
-The resolution is to store the serialized model **inside Qdrant**: as a payload
-on a single point in a companion `workspace_docs_meta` collection, swapped
-atomically alongside the main collection so vocabulary and vectors are always
-version-matched. (Publishing it as a package or committing it to the repo were
-both rejected: a second distribution channel is a second chance at version
-skew.)
+A `DOCS_RAG_REMOTE` flag that skips the local container start and skips background
+ingest entirely — in remote mode a stale index is a CI concern surfaced as a clear
+error, not something a laptop tries to fix. Local mode stays the default, so nothing
+breaks for anyone who does not opt in.
 
-The MCP side needs a `DOCS_RAG_REMOTE` flag that skips the local container start
-and skips background ingest entirely — in remote mode a stale index is a CI
-concern surfaced as a clear error, not something a laptop tries to fix. Local
-mode stays the default, so nothing breaks for anyone who does not opt in.
+Nothing else stands in the way. The earlier design had one more obstacle, the BM25 model: a
+local file that had to match the shared collection. It left with the keyword index. The index
+is now the Qdrant collection and nothing beside it, and every point carries the recipe its
+vectors were made with, so a laptop with another model version can see that it does not match.
 
 ### Step 2 — a shared MCP server
 
@@ -824,15 +912,14 @@ Stated separately, because a design section that blurs the two gets read as a fe
   managed elsewhere and never try to start or repair it — see
   [Running Qdrant](../guides/qdrant-runtimes.md#external--qdrant-managed-elsewhere). It is the
   only piece of remote mode that is code today.
-- **Designed, not built:** the CI job that is the index's only writer; the BM25 model stored
-  in Qdrant; the `DOCS_RAG_REMOTE` flag that turns off the local container start and
+- **Designed, not built:** the CI job that is the index's only writer; the `DOCS_RAG_REMOTE` flag that turns off the local container start and
   background ingest; the read-only gateway; and all of step 2, including the remote MCP
   transport.
 
 ### The position
 
 For most teams the local option is the cheapest one. Its
-[footprint](#resource-footprint) — ~176 MB loaded once on first search, CPU only, idle
+[footprint](#resource-footprint) — ~500 MB loaded once on first search, CPU only, idle
 between queries — does not load the host, and it needs no service, no owner and no access
 control. The reason to move is **duplicated work and divergence between machines, never
 capacity**.
@@ -856,14 +943,15 @@ first:
    monorepo drowns your own docs in other teams' noise. Add a `docs:sources`
    command so the corpus is inspectable.
 3. **Get chunking right before anything else.** Heading-aware, **tables and code
-   atomic**, full heading path on every chunk. This has more impact on answer
+   atomic**, full heading path in the text you index. This has more impact on answer
    quality than the model choice, and a half-table bug is invisible in testing.
-4. **Add the dense half.** ~70 lines: `dtype: 'q8'`, `normalize: true`, query
-   prefix on queries only, pinned cache dir, lazy singleton, progress callback.
-5. **Add the sparse half.** ~120 lines of BM25. Spend the effort on the
-   tokenizer — preserve your identifier punctuation and emit sub-tokens.
-6. **Fuse with RRF in the store**, not in your code. No score calibration, no
-   drift.
+4. **Write 30 questions with their answers before you choose a model.** Half an hour of
+   work, and the only way to know whether a change helps on *your* documents.
+5. **Add the model.** ~100 lines: a late-interaction model, `dtype: 'int8'`, its markers for
+   questions and passages, nothing cut off, pinned revision and cache dir, lazy singleton,
+   progress callback. Let the store compute MaxSim.
+6. **Add the rule for exact names.** ~60 lines with the ranking. Then search for twenty names
+   from your own documents and look.
 7. **Adopt blue-green from day one.** Retrofitting it after you have built
    rebuild-in-place is more work than doing it first.
 8. **Automate on staleness *and* change**, validate health rather than trusting
@@ -878,8 +966,8 @@ Two things worth knowing at the start:
   orphan sweeping, health validation, retries, locks, progress reporting and
   platform quirks — and that is what makes it something people forget is there,
   which is the goal.
-- **Every failure mode here is silent.** Missing query prefix, half tables,
-  wiped volume, stale-but-"fresh" index, leaked collections. None of them throw.
+- **Every failure mode here is silent.** A missing marker, a passage cut at 299 tokens, a
+  heading path that is stored but never indexed, half tables, wiped volume, stale-but-"fresh" index, leaked collections. None of them throw.
   Budget your effort for detecting wrong answers, not for handling errors.
 
 ---
@@ -888,7 +976,8 @@ Two things worth knowing at the start:
 
 **External**
 
-- [Qdrant hybrid queries & fusion](https://qdrant.tech/documentation/concepts/hybrid-queries/)
+- [Qdrant multivectors](https://qdrant.tech/documentation/concepts/vectors/#multivectors)
 - [Qdrant collection aliases](https://qdrant.tech/documentation/concepts/collections/#collection-aliases)
 - [Transformers.js](https://huggingface.co/docs/transformers.js)
-- [Snowflake arctic-embed-m-v1.5](https://huggingface.co/Snowflake/snowflake-arctic-embed-m-v1.5)
+- [LateOn](https://huggingface.co/lightonai/LateOn), the model
+- [ColBERT](https://arxiv.org/abs/2004.12832), the paper behind late interaction

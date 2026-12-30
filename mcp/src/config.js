@@ -114,7 +114,7 @@ export function loadConfig() {
       grafana: null,
       mongodb: null,
       docsSearch: {
-        // Opt-in hybrid docs search (embeddings + Qdrant). Disabled by default
+        // Opt-in docs search (embeddings + Qdrant). Disabled by default
         // so users without the setup are unaffected; docs_map stays always-on.
         enabled: getOptionalEnv('DOCS_SEARCH_ENABLED', 'false') === 'true',
         qdrantUrl: getOptionalEnv('QDRANT_URL', 'http://127.0.0.1:6333'),

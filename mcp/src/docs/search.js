@@ -1,45 +1,56 @@
-import { readFileSync, existsSync } from 'fs';
-import { join, dirname } from 'path';
-import { fileURLToPath } from 'url';
-import { Bm25, tokenize } from './bm25.js';
 import { embedQuery, EMBED_DIM } from './embedder.js';
+import { exactNames } from './names.js';
 import { DocsQdrant } from './qdrant.js';
+import { RECIPE } from './recipe.js';
+import { INDEXES } from './sources.js';
 import { logger } from '../utils/logger.js';
 
-const __dirname = dirname(fileURLToPath(import.meta.url));
-// mcp/src/docs -> mcp/src -> mcp/.docs-index
-const INDEX_DIR = process.env.DOCS_RAG_INDEX_DIR || join(__dirname, '..', '..', '.docs-index');
-const BM25_PATH = join(INDEX_DIR, 'bm25-model.json');
 const MAX_LIMIT = 20;
 
+/**
+ * The best sections of one index for a question. The MCP tools, `yarn docs:query`
+ * and `yarn docs:eval` all come through here, so what is measured is what is used.
+ *
+ * Qdrant adds up one similarity per token of the question. Divided by their number
+ * the score is the average, near 1 when every word of the question has a match.
+ */
+export async function findSections(qdrant, question, limit = 5) {
+  const tokens = await embedQuery(question);
+  const points = await qdrant.search({ tokens, names: exactNames(question), limit });
+  return points.map((p) => ({ ...p.payload, score: p.score / tokens.length }));
+}
+
+/** One search tool over one index: docs_search by default, find_work with INDEXES.work. */
 export class DocsSearchTools {
-  constructor(config = {}) {
+  constructor(config = {}, index = INDEXES.docs) {
+    this.index = index;
     this.qdrantUrl = config.qdrantUrl || process.env.QDRANT_URL || 'http://127.0.0.1:6333';
-    this.qdrant = new DocsQdrant({ url: this.qdrantUrl, dim: EMBED_DIM });
-    this.bm25 = null;
+    this.qdrant = new DocsQdrant({ url: this.qdrantUrl, dim: EMBED_DIM, alias: index.alias });
     this.ready = null;
   }
 
   async initialize() {
     // No-op: Qdrant connection + index validation happen in bootstrapDocsSearch
-    // on startup; the BM25 model and embedder load lazily on first query.
+    // on startup; the embedding model loads lazily on first query.
   }
 
   createResponse(success, data = null, message = '') {
     return { success, data, message };
   }
 
-  /** Lazy one-time setup: load the BM25 model and connect to Qdrant. */
+  /** Lazy one-time setup: connect to Qdrant and check that its index fits this code. */
   async _ensureReady() {
     if (!this.ready) {
       this.ready = (async () => {
-        if (!existsSync(BM25_PATH)) {
-          throw new Error(`BM25 model not found at ${BM25_PATH}. Run "yarn docs:ingest" first.`);
-        }
-        this.bm25 = Bm25.fromJSON(JSON.parse(readFileSync(BM25_PATH, 'utf8')));
         await this.qdrant.connect();
         await this.qdrant.ensureAlias();
-      })();
+        if ((await this.qdrant.isIndexReady()) && (await this.qdrant.liveRecipe()) !== RECIPE) {
+          throw new Error('The index was made by another version of the search. It is rebuilt when the MCP server starts; to rebuild it now, run "yarn docs:ingest".');
+        }
+      })().catch((error) => {
+        this.ready = null; // try again on the next question: a rebuild may have finished
+        throw error;
+      });
     }
     return this.ready;
   }
@@ -50,24 +61,20 @@ export class DocsSearchTools {
       await this._ensureReady();
 
       const q = query.trim();
-      const [dense, sparse] = [await embedQuery(q), this.bm25.encodeQuery(tokenize(q))];
-      const points = await this.qdrant.hybridSearch({
-        dense,
-        sparse,
-        limit: Math.min(limit || 5, MAX_LIMIT),
-      });
+      const sections = await findSections(this.qdrant, q, Math.min(limit || 5, MAX_LIMIT));
 
-      const results = points.map((p) => ({
-        score: Number((p.score ?? 0).toFixed(4)),
-        filePath: p.payload.filePath,
-        heading: p.payload.headingPath,
-        lines: `${p.payload.startLine}-${p.payload.endLine}`,
-        snippet: snippet(p.payload.text),
+      const results = sections.map((s) => ({
+        score: Number(s.score.toFixed(3)),
+        ...(s.kind && { kind: s.kind }),
+        filePath: s.filePath,
+        heading: s.headingPath,
+        lines: `${s.startLine}-${s.endLine}`,
+        snippet: snippet(s.text),
       }));
 
-      return this.createResponse(true, { query: q, results }, `${results.length} matching doc sections`);
+      return this.createResponse(true, { query: q, results }, `${results.length} matching sections`);
     } catch (error) {
-      logger.error('docs_search failed:', error.message);
+      logger.error(`${this.index.tool} failed:`, error.message);
       return this.createResponse(false, null, error.message);
     }
   }
