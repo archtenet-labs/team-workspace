@@ -7,8 +7,9 @@
  *     A half-table chunk reads as complete and is the worst failure mode for a
  *     docs assistant.
  *   - Oversized sections sub-split on paragraph boundaries only.
- *   - The full heading path (H1 > H2 > H3) is attached to every chunk so a
- *     short paragraph still carries topical context into its embedding.
+ *   - The full heading path (H1 > H2 > H3) is attached to every chunk, so a
+ *     short paragraph still carries its topic. The chunker only attaches it;
+ *     passage.js puts it into the text that is embedded and keyword-indexed.
  */
 
 const HEADING_RE = /^(#{1,6})\s+(.*\S)\s*$/;

@@ -15,6 +15,7 @@ import { fileURLToPath } from 'url';
 import { chunkMarkdown } from '../src/docs/chunker.js';
 import { Bm25, tokenize } from '../src/docs/bm25.js';
 import { embedPassages, EMBED_DIM } from '../src/docs/embedder.js';
+import { passageText } from '../src/docs/passage.js';
 import { DocsQdrant, pointId } from '../src/docs/qdrant.js';
 import { markIngestSuccess } from '../src/docs/ingest-state.js';
 import { collectDocFiles } from '../src/docs/sources.js';
@@ -38,7 +39,8 @@ async function main() {
   console.log(`[ingest] ${files.length} files -> ${chunks.length} chunks`);
 
   // Fit + persist the BM25 model (needed at query time).
-  const tokensPerChunk = chunks.map((c) => tokenize(c.text));
+  const passages = chunks.map(passageText);
+  const tokensPerChunk = passages.map(tokenize);
   const bm25 = new Bm25().fit(tokensPerChunk);
   mkdirSync(INDEX_DIR, { recursive: true });
   writeFileSync(join(INDEX_DIR, 'bm25-model.json'), JSON.stringify(bm25.toJSON()));
@@ -54,7 +56,7 @@ async function main() {
   try {
     for (let i = 0; i < chunks.length; i += BATCH) {
       const batch = chunks.slice(i, i + BATCH);
-      const dense = await embedPassages(batch.map((c) => c.text));
+      const dense = await embedPassages(passages.slice(i, i + BATCH));
       const points = batch.map((c, j) => ({
         id: pointId(`${c.filePath}#${c.headingPath}#${c.startLine}`),
         vector: {

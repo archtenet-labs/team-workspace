@@ -10,6 +10,7 @@
   },
   "scripts": {
     "start": "node src/index.js",
+    "test": "node --test",
     "start:dev": "node node_modules/@modelcontextprotocol/inspector/cli/build/cli.js node src/index.js",
     "docs:ingest": "node scripts/ingest-docs.mjs",
     "docs:sources": "node scripts/list-sources.mjs",
