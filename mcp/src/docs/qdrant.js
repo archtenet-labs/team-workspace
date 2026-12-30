@@ -40,7 +40,14 @@ export class DocsQdrant {
 
   // ─── Search (queries the alias) ────────────────────────────────────────────
 
-  /** Hybrid query: dense + sparse prefetch fused with RRF. Queries the alias. */
+  /**
+   * Hybrid query: dense + sparse prefetch fused with RRF. Queries the alias.
+   *
+   * RRF scores depend only on ranks, so exact ties are common, and Qdrant returns
+   * tied points in no fixed order: the same question could get another first
+   * result each time. So every fused candidate is fetched, and ties are settled
+   * by id before the list is cut.
+   */
   async hybridSearch({ dense, sparse, limit = 5 }) {
     const client = await this.connect();
     const res = await withRetry(
@@ -51,12 +58,12 @@ export class DocsQdrant {
             { query: { indices: sparse.indices, values: sparse.values }, using: 'lexical', limit: limit * 4 },
           ],
           query: { fusion: 'rrf' },
-          limit,
+          limit: limit * 8, // both prefetch lists in full
           with_payload: true,
         }),
       'query'
     );
-    return res.points || [];
+    return (res.points || []).sort((a, b) => b.score - a.score || (a.id < b.id ? -1 : 1)).slice(0, limit);
   }
 
   // ─── Health ────────────────────────────────────────────────────────────────
