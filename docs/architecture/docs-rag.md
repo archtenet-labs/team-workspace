@@ -426,7 +426,7 @@ passage. On the 120 questions used for choosing, the first put the right section
 85, the second for 75.
 
 The price is storage and arithmetic: this corpus has about 165 vectors per passage instead
-of one. At a thousand passages that is about 90 MB on disk and a few milliseconds per search.
+of one. For 800 passages that is about 110 MB on disk and a few milliseconds per search.
 
 ### 4. Storage — one collection, one point per passage
 
@@ -698,8 +698,8 @@ short-lived ingest child loads its **own** copy, embeds the corpus, and exits,
 releasing it.
 
 **Qdrant storage grows with the corpus.** A vector per token is about 40 KB per passage in
-`float16`, so a thousand passages are roughly 100 MB with the fixed overhead. It is the
-real price of this design, and at the size of a team's documentation a small one.
+`float16`. With Qdrant's own files, the 800 passages of this workspace take about 110 MB. It is
+the real price of this design, and at the size of a team's documentation a small one.
 
 **Network:** the model download on first use, then nothing. Fully
 offline-capable afterwards; `TRANSFORMERS_OFFLINE=1` enforces it.

@@ -62,6 +62,21 @@
         "recallAt5": 0.941,
         "mrr": 0.804
       }
+    },
+    {
+      "measuredOn": "2026-12-30",
+      "what": "The finished search, with rare exact names first, on the documents that describe it. One case is gone: it asked about the keyword index.",
+      "corpus": {
+        "files": 54,
+        "chunks": 800
+      },
+      "cases": 201,
+      "section": {
+        "recallAt1": 0.687,
+        "recallAt3": 0.915,
+        "recallAt5": 0.94,
+        "mrr": 0.798
+      }
     }
   ],
   "$noise": "Compare the trend across runs, not absolute values. With 201 docs_search cases one query moving rank shifts recall@1 by about 0.5 points and MRR by up to 0.005, so look for a consistent direction before concluding anything. find_work has 10 cases over a handful of example files: they check that it works, not how good it is.",
