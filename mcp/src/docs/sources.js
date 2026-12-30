@@ -1,5 +1,6 @@
 /**
- * Which workspace files feed the hybrid docs index (docs_search).
+ * Which workspace files feed the two hybrid indexes: docs_search, for how things
+ * work today, and find_work, for planned and past work.
  *
  * This is a DECLARATIVE corpus definition, deliberately hand-curated rather
  * than "index every .md in the workspace". A workspace with a dozen cloned
@@ -32,8 +33,22 @@ const IGNORE_DIRS = new Set([
  *   { base, match: 'readme', depth }  — README.md limited to `depth` dir levels
  *
  * Any `base` entry also accepts `exclude: ['dirName', ...]` — directory names
- * skipped at any depth beneath that base.
+ * skipped at any depth beneath that base — and `omit: ['path', ...]`, single
+ * files left out, relative to the base.
  */
+
+/**
+ * The folders of docs/ that hold plans and dated records, by the kind of work a
+ * file in them describes. They feed find_work; only their READMEs, which say how
+ * the folder is used, feed docs_search.
+ */
+const WORK_KINDS = {
+  SPECs: 'spec',
+  tasks: 'task',
+  release: 'runbook',
+  spikes: 'spike',
+  incidents: 'incident',
+};
 
 // Shared-backend packages whose READMEs carry context worth retrieving.
 // Hand-picked rather than globbed: most packages are thin wrappers whose
@@ -49,17 +64,18 @@ const COMMON_BACKEND_PACKAGES = [
 
 export const SOURCES = [
   // ── Primary corpus ────────────────────────────────────────────────────────
-  // Everything under docs/ — guides, business flows, architecture — EXCEPT
-  // docs/SPECs/ (specifications) and docs/tasks/ (task one-pagers). See the note
-  // below on why intent and reality must not share a ranked list.
-  { base: 'docs', match: 'all', exclude: ['SPECs', 'tasks'] },
+  // Everything under docs/ — guides, business flows, architecture — EXCEPT the
+  // folders of plans and dated records. See the note below on why those must not
+  // share a ranked list with it.
+  { base: 'docs', match: 'all', exclude: Object.keys(WORK_KINDS) },
+  ...Object.keys(WORK_KINDS).map((dir) => ({ file: `docs/${dir}/README.md` })),
 
-  // ── Deliberately NOT indexed: specs, tasks, and agent skills ─────────────
+  // ── In find_work, not here: specs, tasks and dated records ───────────────
   //
   // Specs (docs/SPECs/) and task one-pagers (docs/tasks/) describe INTENT — what
-  // someone plans to build. The rest of docs/ describes REALITY — what exists.
-  // Both in one index is actively harmful, in a way that gets worse as the
-  // backlog grows:
+  // someone plans to build. Release runbooks, spikes and incidents describe ONE
+  // DAY. The rest of docs/ describes REALITY — what exists. All of them in one
+  // index is actively harmful, in a way that gets worse as the backlog grows:
   //
   //   1. Duplication. A spec and the doc written after it cover the same
   //      feature in similar words, so a query matches both. The agent spends
@@ -73,23 +89,20 @@ export const SOURCES = [
   //      opening it to check whether it is a plan or a description. That
   //      erases the point of a retrieval layer.
   //
-  // Specs remain valuable to READ; an agent pointed at docs/SPECs/ finds them
-  // directly, knowing what they are — and the skills that need one open it by
-  // path rather than searching for it. They just must not compete with reference
-  // docs in a ranked list. If you do index them, index them into a SEPARATE
-  // collection with a separate tool, so the caller chooses "what is planned?"
-  // or "what is true?" — see docs/SPECs/README.md.
+  // They are still worth finding, so WORK_SOURCES below puts them into a SEPARATE
+  // collection behind a separate tool: the caller chooses between "what is
+  // planned, or was done?" and "what is true?", and never gets a blend.
   //
   // A delivered spec's durable output is the code, plus whatever it moved into
   // these indexed docs. The spec itself stays as the decision record — the "why
   // we rejected X" that reference documentation never carries well.
   //
-  // This is why the docs/ entry above carries exclude: ['SPECs', 'tasks'] rather
-  // than specs living outside docs/. Specifications are team knowledge and belong
-  // in docs/ next to everything else; the exclusion is a RETRIEVAL decision, not
-  // a statement about where the files should live.
+  // This is why the docs/ entry above carries an exclude rather than specs living
+  // outside docs/. Specifications are team knowledge and belong in docs/ next to
+  // everything else; the split is a RETRIEVAL decision, not a statement about
+  // where the files should live.
 
-  // ── Agent tooling ─────────────────────────────────────────────────────────
+  // ── In neither index: agent skills and rules ─────────────────────────────────────────────────────────
   // Connector docs describe real, runnable tooling and its output contract —
   // genuine knowledge, worth retrieving.
   //
@@ -135,6 +148,31 @@ export const SOURCES = [
   { file: 'mcp/README.md' },  // this MCP server
 ];
 
+/** The corpus of find_work. Templates and the folders' own READMEs are not work. */
+export const WORK_SOURCES = Object.entries(WORK_KINDS).map(([dir, kind]) => ({
+  base: `docs/${dir}`,
+  match: 'all',
+  exclude: ['_template'],
+  omit: ['README.md', '_template.task.md'],
+  kind,
+}));
+
+/** The two indexes: the tool that searches each, its files, and where its two halves are stored. */
+export const INDEXES = {
+  docs: {
+    tool: 'docs_search',
+    sources: SOURCES,
+    alias: process.env.DOCS_RAG_COLLECTION || 'workspace_docs',
+    bm25File: 'bm25-model.json',
+  },
+  work: {
+    tool: 'find_work',
+    sources: WORK_SOURCES,
+    alias: process.env.DOCS_RAG_WORK_COLLECTION || 'workspace_work',
+    bm25File: 'bm25-work-model.json',
+  },
+};
+
 const isMarkdown = (name) => name.toLowerCase().endsWith('.md');
 const isReadme = (name) => name.toLowerCase() === 'readme.md';
 
@@ -154,19 +192,20 @@ function walk(absDir, { accept, maxDepth = Infinity, exclude }, depth = 0, out =
 }
 
 /**
- * Resolve SOURCES against the workspace root into a de-duplicated, sorted list
- * of { abs, rel } markdown files (rel = workspace-relative posix path).
+ * Resolve a corpus definition against the workspace root into a de-duplicated,
+ * sorted list of { abs, rel, kind } markdown files (rel = workspace-relative
+ * posix path; kind only for find_work).
  *
  * Missing paths are skipped silently: entries may point at repos that this
  * developer has not cloned yet, and a partial corpus is the normal state.
  */
-export function collectDocFiles(workspaceRoot) {
-  const found = new Set();
+export function collectDocFiles(workspaceRoot, sources = SOURCES) {
+  const found = new Map(); // abs -> kind
 
-  for (const src of SOURCES) {
+  for (const src of sources) {
     if (src.file) {
       const abs = join(workspaceRoot, src.file);
-      if (existsSync(abs)) found.add(abs);
+      if (existsSync(abs)) found.set(abs, src.kind);
       continue;
     }
     const base = join(workspaceRoot, src.base);
@@ -174,10 +213,11 @@ export function collectDocFiles(workspaceRoot) {
     // depth counts directory levels below `base`: depth 1 = base + one level.
     const maxDepth = src.depth ?? Infinity;
     const exclude = src.exclude ? new Set(src.exclude) : null;
-    for (const abs of walk(base, { accept, maxDepth, exclude })) found.add(abs);
+    const omit = new Set((src.omit ?? []).map((path) => join(base, path)));
+    for (const abs of walk(base, { accept, maxDepth, exclude })) if (!omit.has(abs)) found.set(abs, src.kind);
   }
 
-  return [...found]
+  return [...found.keys()]
     .sort()
-    .map((abs) => ({ abs, rel: relative(workspaceRoot, abs).split(sep).join('/') }));
+    .map((abs) => ({ abs, rel: relative(workspaceRoot, abs).split(sep).join('/'), kind: found.get(abs) }));
 }

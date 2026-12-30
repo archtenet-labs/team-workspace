@@ -4,18 +4,21 @@ import { fileURLToPath } from 'url';
 import { Bm25, tokenize } from './bm25.js';
 import { embedQuery, EMBED_DIM } from './embedder.js';
 import { DocsQdrant } from './qdrant.js';
+import { INDEXES } from './sources.js';
 import { logger } from '../utils/logger.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 // mcp/src/docs -> mcp/src -> mcp/.docs-index
 const INDEX_DIR = process.env.DOCS_RAG_INDEX_DIR || join(__dirname, '..', '..', '.docs-index');
-const BM25_PATH = join(INDEX_DIR, 'bm25-model.json');
 const MAX_LIMIT = 20;
 
+/** One search tool over one index: docs_search by default, find_work with INDEXES.work. */
 export class DocsSearchTools {
-  constructor(config = {}) {
+  constructor(config = {}, index = INDEXES.docs) {
+    this.index = index;
+    this.bm25Path = join(INDEX_DIR, index.bm25File);
     this.qdrantUrl = config.qdrantUrl || process.env.QDRANT_URL || 'http://127.0.0.1:6333';
-    this.qdrant = new DocsQdrant({ url: this.qdrantUrl, dim: EMBED_DIM });
+    this.qdrant = new DocsQdrant({ url: this.qdrantUrl, dim: EMBED_DIM, alias: index.alias });
     this.bm25 = null;
     this.ready = null;
   }
@@ -33,10 +36,10 @@ export class DocsSearchTools {
   async _ensureReady() {
     if (!this.ready) {
       this.ready = (async () => {
-        if (!existsSync(BM25_PATH)) {
-          throw new Error(`BM25 model not found at ${BM25_PATH}. Run "yarn docs:ingest" first.`);
+        if (!existsSync(this.bm25Path)) {
+          throw new Error(`BM25 model not found at ${this.bm25Path}. Run "yarn docs:ingest" first.`);
         }
-        this.bm25 = Bm25.fromJSON(JSON.parse(readFileSync(BM25_PATH, 'utf8')));
+        this.bm25 = Bm25.fromJSON(JSON.parse(readFileSync(this.bm25Path, 'utf8')));
         await this.qdrant.connect();
         await this.qdrant.ensureAlias();
       })();
@@ -59,15 +62,16 @@ export class DocsSearchTools {
 
       const results = points.map((p) => ({
         score: Number((p.score ?? 0).toFixed(4)),
+        ...(p.payload.kind && { kind: p.payload.kind }),
         filePath: p.payload.filePath,
         heading: p.payload.headingPath,
         lines: `${p.payload.startLine}-${p.payload.endLine}`,
         snippet: snippet(p.payload.text),
       }));
 
-      return this.createResponse(true, { query: q, results }, `${results.length} matching doc sections`);
+      return this.createResponse(true, { query: q, results }, `${results.length} matching sections`);
     } catch (error) {
-      logger.error('docs_search failed:', error.message);
+      logger.error(`${this.index.tool} failed:`, error.message);
       return this.createResponse(false, null, error.message);
     }
   }

@@ -2,7 +2,8 @@
 /**
  * docs-index-staleness.mjs — PostToolUse(Edit|Write|MultiEdit)
  *
- * Says, once per file, that `docs_search` is now stale for something just edited.
+ * Says, once per file, that `docs_search` or `find_work` is now stale for something
+ * just edited.
  *
  * The failure this prevents is quiet and expensive: the agent edits a doc, then
  * later searches for the very thing it wrote, gets the pre-edit version back, and
@@ -22,42 +23,30 @@ const file = filePathOf(event);
 if (!file || !file.endsWith('.md')) allow();
 
 /**
- * Is this file in the search corpus?
+ * Which tool searches this file, if any?
  *
- * mcp/src/docs/sources.js is the authority, and it exports SOURCES as data — so
- * this checks against the real corpus definition rather than a second copy of the
- * rules that would drift from it. If it cannot be loaded, the hook stays silent:
- * a broken reminder is worse than no reminder.
+ * mcp/src/docs/sources.js is the authority, and it resolves its own rules to files
+ * — so this asks it rather than keeping a second copy of the rules that would
+ * drift from it. If it cannot be loaded, the hook stays silent: a broken reminder
+ * is worse than no reminder.
  */
-async function isIndexed(relPath) {
+async function toolFor(relPath) {
   const sourcesPath = join(ROOT, 'mcp', 'src', 'docs', 'sources.js');
   if (!existsSync(sourcesPath)) return null;
 
-  let SOURCES;
   try {
-    ({ SOURCES } = await import(sourcesPath));
+    const { INDEXES, collectDocFiles } = await import(sourcesPath);
+    const index = Object.values(INDEXES).find(({ sources }) =>
+      collectDocFiles(ROOT, sources).some(({ rel }) => rel === relPath)
+    );
+    return index?.tool ?? null;
   } catch {
     return null;
   }
-  if (!Array.isArray(SOURCES)) return null;
-
-  const isReadme = relPath.split('/').pop().toLowerCase() === 'readme.md';
-
-  return SOURCES.some((entry) => {
-    if (entry.file) return entry.file === relPath;
-    if (!entry.base) return false;
-    if (!relPath.startsWith(`${entry.base}/`)) return false;
-
-    const rest = relPath.slice(entry.base.length + 1);
-    const dirs = rest.split('/').slice(0, -1);
-    if (entry.exclude?.some((ex) => dirs.includes(ex))) return false;
-    if (entry.depth !== undefined && dirs.length > entry.depth) return false;
-    return entry.match === 'all' || (entry.match === 'readme' && isReadme);
-  });
 }
 
-const indexed = await isIndexed(file);
-if (indexed !== true) allow();
+const tool = await toolFor(file);
+if (!tool) allow();
 
 // The ingest state records when the corpus was last rebuilt, not which files it
 // holds — so the useful extra detail is how old the index already was. An index
@@ -75,8 +64,8 @@ try {
 }
 
 notify(
-  `docs_search is now STALE for ${file}.${age}\n` +
+  `${tool} is now STALE for ${file}.${age}\n` +
   `Do not run \`yarn docs:ingest\` yourself. Mention the staleness in your summary so the\n` +
-  `operator can refresh when convenient — and remember that any docs_search result for this\n` +
+  `operator can refresh when convenient — and remember that any ${tool} result for this\n` +
   `file until then reflects the version before your edit.`,
 );

@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /**
- * Ingest the workspace knowledge base into Qdrant for hybrid search:
+ * Ingest the workspace knowledge base into Qdrant for hybrid search, one index
+ * after the other (docs_search, then find_work):
  *   collect sources (see src/docs/sources.js) -> remove secrets -> chunk -> fit BM25
  *   -> embed (dense) -> upsert (dense + sparse)
  *
@@ -24,7 +25,7 @@ import { RECIPE, vectorsFor } from '../src/docs/recipe.js';
 import { redactSecrets } from '../src/docs/redact.js';
 import { DocsQdrant, pointId } from '../src/docs/qdrant.js';
 import { markIngestSuccess } from '../src/docs/ingest-state.js';
-import { collectDocFiles } from '../src/docs/sources.js';
+import { collectDocFiles, INDEXES } from '../src/docs/sources.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 // mcp/scripts -> workspace root
@@ -36,31 +37,37 @@ const BATCH = 32;
 const full = process.argv.includes('--full');
 
 async function main() {
-  const startedAt = Date.now();
   console.log(`[ingest] workspace root: ${WORKSPACE_ROOT}`);
-  const files = collectDocFiles(WORKSPACE_ROOT);
+  for (const index of Object.values(INDEXES)) await ingest(index);
+  // Record the successful run so the daily auto-ingest scheduler skips for 24h.
+  markIngestSuccess();
+}
+
+async function ingest(index) {
+  const startedAt = Date.now();
+  const files = collectDocFiles(WORKSPACE_ROOT, index.sources);
 
   const chunks = [];
-  for (const { abs, rel } of files) {
+  for (const { abs, rel, kind } of files) {
     const { text, found } = redactSecrets(readFileSync(abs, 'utf8'));
     for (const [name, count] of Object.entries(found)) {
       console.warn(`[ingest] ${rel}: left out ${count} × ${name}. If it is real, rotate it and remove it from the file.`);
     }
-    chunks.push(...chunkMarkdown(text, rel));
+    chunks.push(...chunkMarkdown(text, rel).map((c) => ({ ...c, kind })));
   }
-  console.log(`[ingest] ${files.length} files -> ${chunks.length} chunks`);
+  console.log(`[ingest] ${index.tool}: ${files.length} files -> ${chunks.length} chunks`);
 
   // Fit + persist the BM25 model (needed at query time).
   const passages = chunks.map(passageText);
   const tokensPerChunk = passages.map(tokenize);
   const bm25 = new Bm25().fit(tokensPerChunk);
   mkdirSync(INDEX_DIR, { recursive: true });
-  writeFileSync(join(INDEX_DIR, 'bm25-model.json'), JSON.stringify(bm25.toJSON()));
+  writeFileSync(join(INDEX_DIR, index.bm25File), JSON.stringify(bm25.toJSON()));
   console.log(`[ingest] BM25 model saved (vocab ${bm25.vocab.size})`);
 
   // Create a new collection for this ingest run; search keeps querying the old
   // one via the alias until we atomically swap at the end (zero downtime).
-  const qdrant = new DocsQdrant({ url: QDRANT_URL, dim: EMBED_DIM });
+  const qdrant = new DocsQdrant({ url: QDRANT_URL, dim: EMBED_DIM, alias: index.alias });
   // Clean up any collections leaked by previous failed runs before we start.
   await qdrant.sweepOrphans().catch(() => {});
   const known = full ? new Map() : await qdrant.loadVectors(RECIPE);
@@ -84,6 +91,7 @@ async function main() {
           text: c.text,
           startLine: c.startLine,
           endLine: c.endLine,
+          kind: c.kind,
           hash: dense.hashes[j],
           recipe: RECIPE,
         },
@@ -104,9 +112,7 @@ async function main() {
   }
 
   const totalSec = ((Date.now() - startedAt) / 1000).toFixed(0);
-  console.log(`[ingest] done in ${totalSec}s: ${embedded} chunks embedded, ${chunks.length - embedded} reused`);
-  // Record the successful run so the daily auto-ingest scheduler skips for 24h.
-  markIngestSuccess();
+  console.log(`[ingest] ${index.tool} done in ${totalSec}s: ${embedded} chunks embedded, ${chunks.length - embedded} reused`);
 }
 
 main().catch((err) => {

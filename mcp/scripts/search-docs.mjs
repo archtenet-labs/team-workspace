@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Run a docs_search query from the terminal — the same code path the MCP tool
- * uses, without an agent in the loop.
+ * uses, without an agent in the loop. With `--work`, a find_work query.
  *
  * This is the debugging tool for retrieval quality. When someone says "the
  * agent could not find X", the question is whether retrieval missed it or the
@@ -16,6 +16,7 @@
  * Run:
  *   yarn docs:query "how does authentication work"
  *   yarn docs:query --limit 10 --explain "role:workspace:team_lead"
+ *   yarn docs:query --work "is anyone changing the checkout price check"
  */
 
 import { readFileSync, existsSync } from 'node:fs';
@@ -24,15 +25,17 @@ import { fileURLToPath } from 'node:url';
 import { Bm25, tokenize } from '../src/docs/bm25.js';
 import { embedQuery, EMBED_DIM } from '../src/docs/embedder.js';
 import { DocsQdrant } from '../src/docs/qdrant.js';
+import { INDEXES } from '../src/docs/sources.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const INDEX_DIR = process.env.DOCS_RAG_INDEX_DIR || join(__dirname, '..', '.docs-index');
-const BM25_PATH = join(INDEX_DIR, 'bm25-model.json');
 const QDRANT_URL = process.env.QDRANT_URL || 'http://127.0.0.1:6333';
 
 // ── args ────────────────────────────────────────────────────────────────────
 const argv = process.argv.slice(2);
 const explain = argv.includes('--explain');
+const index = argv.includes('--work') ? INDEXES.work : INDEXES.docs;
+const BM25_PATH = join(INDEX_DIR, index.bm25File);
 const limitIdx = argv.indexOf('--limit');
 const limit = limitIdx >= 0 ? Number(argv[limitIdx + 1]) : 5;
 // Drop flags, and the value that follows --limit — but only when --limit is
@@ -41,7 +44,7 @@ const limitValueIdx = limitIdx >= 0 ? limitIdx + 1 : -1;
 const query = argv.filter((a, i) => !a.startsWith('--') && i !== limitValueIdx).join(' ').trim();
 
 if (!query) {
-  console.error('Usage: yarn docs:query [--limit N] [--explain] "your question"');
+  console.error('Usage: yarn docs:query [--work] [--limit N] [--explain] "your question"');
   process.exit(1);
 }
 if (!existsSync(BM25_PATH)) {
@@ -51,7 +54,7 @@ if (!existsSync(BM25_PATH)) {
 
 // ── query ───────────────────────────────────────────────────────────────────
 const bm25 = Bm25.fromJSON(JSON.parse(readFileSync(BM25_PATH, 'utf8')));
-const qdrant = new DocsQdrant({ url: QDRANT_URL, dim: EMBED_DIM });
+const qdrant = new DocsQdrant({ url: QDRANT_URL, dim: EMBED_DIM, alias: index.alias });
 
 const tokens = tokenize(query);
 const sparse = bm25.encodeQuery(tokens);
@@ -64,7 +67,7 @@ const points = await qdrant.hybridSearch({ dense, sparse, limit });
 const searchMs = Date.now() - t1;
 
 // ── output ──────────────────────────────────────────────────────────────────
-console.log(`\nQuery: "${query}"`);
+console.log(`\n${index.tool}: "${query}"`);
 console.log(`Tokens: ${tokens.length} (${sparse.indices.length} known to BM25)`);
 if (sparse.indices.length === 0) {
   // Not an error, but worth saying: the lexical half contributed nothing, so
@@ -90,13 +93,12 @@ if (explain) {
   console.log('─'.repeat(72));
   console.log('Per-half ranking (same candidates, fused above by RRF)\n');
   const client = await qdrant.connect();
-  const alias = process.env.DOCS_RAG_COLLECTION || 'workspace_docs';
 
   for (const [label, body] of [
     ['dense (meaning)', { query: dense, using: 'dense' }],
     ['lexical (BM25)', { query: { indices: sparse.indices, values: sparse.values }, using: 'lexical' }],
   ]) {
-    const res = await client.query(alias, { ...body, limit, with_payload: true });
+    const res = await client.query(index.alias, { ...body, limit, with_payload: true });
     console.log(`${label}:`);
     (res.points || []).forEach((p, i) => {
       console.log(`  ${i + 1}. [${(p.score ?? 0).toFixed(4)}] ${p.payload.filePath} — ${p.payload.headingPath}`);

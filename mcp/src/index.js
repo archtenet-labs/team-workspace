@@ -20,6 +20,7 @@ import { DocsTools } from "./docs/tools.js";
 import { DocsSearchTools } from "./docs/search.js";
 import { bootstrapDocsSearch } from "./docs/bootstrap.js";
 import { docsToolSchemas, docsSearchToolSchemas } from "./docs/schemas.js";
+import { INDEXES } from "./docs/sources.js";
 import { logger } from "./utils/logger.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -46,6 +47,7 @@ class WorkspaceMCPServer {
     this.mongodbTools = null;
     this.docsTools = null;
     this.docsSearchTools = null;
+    this.findWorkTools = null;
     this.setupHandlers();
   }
 
@@ -202,6 +204,12 @@ class WorkspaceMCPServer {
             }
             result = await this.docsSearchTools.search(args.query, args.limit);
             break;
+          case "find_work":
+            if (!this.findWorkTools) {
+              throw new Error("find_work is disabled. Set DOCS_SEARCH_ENABLED=true and build the index.");
+            }
+            result = await this.findWorkTools.search(args.query, args.limit);
+            break;
           default:
             throw new Error(`Unknown tool: ${name}`);
         }
@@ -263,6 +271,8 @@ class WorkspaceMCPServer {
         await bootstrapDocsSearch(config.docsSearch);
         this.docsSearchTools = new DocsSearchTools(config.docsSearch);
         await this.docsSearchTools.initialize();
+        this.findWorkTools = new DocsSearchTools(config.docsSearch, INDEXES.work);
+        await this.findWorkTools.initialize();
       }
       logger.info("Workspace MCP Server initialized successfully");
     } catch (error) {
