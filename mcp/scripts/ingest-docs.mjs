@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Ingest the workspace knowledge base into Qdrant for hybrid search:
- *   collect sources (see src/docs/sources.js) -> chunk -> fit BM25
+ *   collect sources (see src/docs/sources.js) -> remove secrets -> chunk -> fit BM25
  *   -> embed (dense) -> upsert (dense + sparse)
  *
  * A passage that has not changed keeps the vector it has in the live index, so a
@@ -21,6 +21,7 @@ import { Bm25, tokenize } from '../src/docs/bm25.js';
 import { embedPassages, EMBED_DIM } from '../src/docs/embedder.js';
 import { passageText } from '../src/docs/passage.js';
 import { RECIPE, vectorsFor } from '../src/docs/recipe.js';
+import { redactSecrets } from '../src/docs/redact.js';
 import { DocsQdrant, pointId } from '../src/docs/qdrant.js';
 import { markIngestSuccess } from '../src/docs/ingest-state.js';
 import { collectDocFiles } from '../src/docs/sources.js';
@@ -41,7 +42,11 @@ async function main() {
 
   const chunks = [];
   for (const { abs, rel } of files) {
-    chunks.push(...chunkMarkdown(readFileSync(abs, 'utf8'), rel));
+    const { text, found } = redactSecrets(readFileSync(abs, 'utf8'));
+    for (const [name, count] of Object.entries(found)) {
+      console.warn(`[ingest] ${rel}: left out ${count} × ${name}. If it is real, rotate it and remove it from the file.`);
+    }
+    chunks.push(...chunkMarkdown(text, rel));
   }
   console.log(`[ingest] ${files.length} files -> ${chunks.length} chunks`);
 
