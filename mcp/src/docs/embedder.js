@@ -65,11 +65,22 @@ async function getExtractor() {
   return extractorPromise;
 }
 
-/** Embed an array of passage texts -> array of number[] (one dense vector each). */
+/**
+ * Embed an array of passage texts -> array of number[] (one dense vector each).
+ *
+ * One at a time on purpose. A batch pads every text to the longest one, and the
+ * q8 model picks its integer scale from the whole padded input, so the same
+ * passage gets a different vector depending on what it was batched with. Alone,
+ * a passage always gets the same vector.
+ */
 export async function embedPassages(texts) {
   const extractor = await getExtractor();
-  const output = await extractor(texts, { pooling: POOLING, normalize: true });
-  return output.tolist();
+  const vectors = [];
+  for (const text of texts) {
+    const output = await extractor([text], { pooling: POOLING, normalize: true });
+    vectors.push(output.tolist()[0]);
+  }
+  return vectors;
 }
 
 /** Embed a single query, with the retrieval instruction prefix. */

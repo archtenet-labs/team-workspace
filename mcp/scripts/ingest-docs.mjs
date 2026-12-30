@@ -25,7 +25,8 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 const WORKSPACE_ROOT = process.env.DOCS_RAG_WORKSPACE || join(__dirname, '..', '..');
 const INDEX_DIR = process.env.DOCS_RAG_INDEX_DIR || join(__dirname, '..', '.docs-index');
 const QDRANT_URL = process.env.QDRANT_URL || 'http://127.0.0.1:6333';
-const BATCH = Number(process.env.DOCS_RAG_BATCH || 32);
+// Points per write to Qdrant, and passages per progress line.
+const BATCH = 32;
 
 async function main() {
   const startedAt = Date.now();
