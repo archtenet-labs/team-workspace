@@ -17,7 +17,13 @@ test('settings, functions, paths and error codes are names', () => {
   assert.deepEqual(exactNames('UsersService.create'), ['usersservice.create', 'usersservice']);
 });
 
+test('ticket codes and headers are names, although they have a hyphen', () => {
+  assert.deepEqual(exactNames('Is TW-42 done, and who sends x-trace-id or X-Client-Id?'), ['x-trace-id', 'x-client-id', 'tw-42']);
+  assert.deepEqual(exactNames('Branch feat/TW-57-cart-badge'), ['feat/tw-57-cart-badge', 'tw-57']);
+});
+
 test('ordinary writing has no names', () => {
+  assert.deepEqual(exactNames('Page-3 of the top-5, on the x-axis, for products-service and project 2002.'), []);
   assert.deepEqual(exactNames('How do end-to-end tests work? Who is on call, and does it cost us a day.'), []);
 });
 
