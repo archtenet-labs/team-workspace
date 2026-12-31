@@ -25,10 +25,10 @@ this tree.
 
 | Architecture | What of it lives here |
 | --- | --- |
-| [RA-003 · AI-Native Team Workspace](https://archtenet.dev/docs/reference-architectures/ra-003-ai-native-meta-repo) | The workspace itself: [`.ai/`](./.ai/README.md), [`mcp/`](./mcp/README.md), [`scripts/`](./scripts/README.md), the generated agent files, [`docs/`](./docs/README.md) |
-| [RA-004 · Log-Based Distributed Tracing](https://archtenet.dev/docs/reference-architectures/ra-004-log-based-tracing) | [`libs/tw-tracing`](./libs/tw-tracing/README.md), [`libs/tw-logger`](./libs/tw-logger/README.md), [`libs/tw-http-connector`](./libs/tw-http-connector/README.md), [`mcp/src/grafana/trace/`](./mcp/src/grafana/trace/) |
-| [RA-005 · Lightweight Spec-Driven Development](https://archtenet.dev/docs/reference-architectures/ra-005-lightweight-sdd) | [`docs/sdlc/`](./docs/sdlc/README.md), [`docs/SPECs/`](./docs/SPECs/README.md), [`docs/tasks/`](./docs/tasks/README.md), the lifecycle skills [`plan-task`](./.ai/skills/plan-task/SKILL.md), [`author-spec`](./.ai/skills/author-spec/SKILL.md), [`implement-task`](./.ai/skills/implement-task/SKILL.md) and [`review-mr`](./.ai/skills/review-mr/SKILL.md), [`work-triage.md`](./.ai/rules/work-triage.md), [`requirements-and-estimates.md`](./.ai/rules/requirements-and-estimates.md) |
-| [RA-006 · Appropriate Caching](https://archtenet.dev/docs/reference-architectures/ra-006-appropriate-caching) | [`libs/tw-cache`](./libs/tw-cache/README.md), [`backend/products-sync-service`](./backend/products-sync-service/README.md), [`infra/git-ops/base/cache/`](./infra/git-ops/base/cache/) |
+| [RA-003 · AI-Native Team Workspace](https://archtenet.dev/architectures/ra-003) | The workspace itself: [`.ai/`](./.ai/README.md), [`mcp/`](./mcp/README.md), [`scripts/`](./scripts/README.md), the generated agent files, [`docs/`](./docs/README.md) |
+| [RA-004 · Log-Based Distributed Tracing](https://archtenet.dev/architectures/ra-004) | [`libs/tw-tracing`](./libs/tw-tracing/README.md), [`libs/tw-logger`](./libs/tw-logger/README.md), [`libs/tw-http-connector`](./libs/tw-http-connector/README.md), [`mcp/src/grafana/trace/`](./mcp/src/grafana/trace/) |
+| [RA-005 · Lightweight Spec-Driven Development](https://archtenet.dev/architectures/ra-005) | [`docs/sdlc/`](./docs/sdlc/README.md), [`docs/SPECs/`](./docs/SPECs/README.md), [`docs/tasks/`](./docs/tasks/README.md), the lifecycle skills [`plan-task`](./.ai/skills/plan-task/SKILL.md), [`author-spec`](./.ai/skills/author-spec/SKILL.md), [`implement-task`](./.ai/skills/implement-task/SKILL.md) and [`review-mr`](./.ai/skills/review-mr/SKILL.md), [`work-triage.md`](./.ai/rules/work-triage.md), [`requirements-and-estimates.md`](./.ai/rules/requirements-and-estimates.md) |
+| [RA-006 · Appropriate Caching](https://archtenet.dev/architectures/ra-006) | [`libs/tw-cache`](./libs/tw-cache/README.md), [`backend/products-sync-service`](./backend/products-sync-service/README.md), [`infra/git-ops/base/cache/`](./infra/git-ops/base/cache/) |
 
 ---
 
@@ -284,11 +284,12 @@ documentation, at most once a day otherwise, and self-heals if the Qdrant volume
 is wiped. Rebuilds are zero-downtime, so they are safe to fire while someone is
 searching.
 
-**What goes in the index is a curation decision, not a glob.** Specs, task
-documents, agent skills, changelogs and templates are deliberately excluded:
-they describe *intent* or *procedure* rather than *reality*, and in a ranked list
-they outrank the docs that answer the question — a spec for an unbuilt feature
-reads exactly like documentation of a working one.
+**What goes in an index is a curation decision, not a glob.** Specs, task
+documents, release runbooks, spikes and incidents are kept out of `docs_search`:
+they describe a plan or one day, and in a ranked list they outrank the docs that
+answer the question — a spec for an unbuilt feature reads exactly like
+documentation of a working one. They have an index and a tool of their own,
+`find_work`. Agent skills, changelogs and templates are in neither.
 
 ```bash
 yarn docs:sources            # what is in the corpus, and why
@@ -328,7 +329,8 @@ was generated, the same skill was named `Debug & Report` in one wrapper and `deb
 in another with a different description, so it **triggered differently depending on which agent
 you asked**.
 
-So the per-agent files are generated from the canonical ones and verified in CI:
+So the per-agent files are generated from the canonical ones, and one command checks them, made
+to run in your CI:
 
 ```bash
 yarn rules:sync      # regenerate the six rule pointers from .ai/rules/ + CONTRIBUTING.md

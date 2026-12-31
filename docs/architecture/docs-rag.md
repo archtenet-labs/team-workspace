@@ -426,7 +426,8 @@ passage. On the 120 questions used for choosing, the first put the right section
 85, the second for 75.
 
 The price is storage and arithmetic: this corpus has about 165 vectors per passage instead
-of one. For 800 passages that is about 110 MB on disk and a few milliseconds per search.
+of one. For 800 passages that is about 110 MB on disk, and Qdrant needs a few milliseconds to
+compare a question with all of them.
 
 ### 4. Storage — one collection, one point per passage
 
@@ -484,7 +485,9 @@ question that **at most five passages hold**. A name that is everywhere says not
 which passage answers, and changes nothing.
 
 `names.js` calls a word a name when ordinary writing would not produce it: `_`, `:`, `/` or
-`.` inside, a capital after a small letter, or only capitals. Two hundred names were taken
+`.` inside, a capital after a small letter, or only capitals. A hyphen alone does not make a
+name, except in a ticket code such as `TW-42` and a header such as `x-trace-id`. A service
+name such as `products-service`, or a number, is left to the model. Two hundred names were taken
 from this documentation and searched for, each on its own. A passage that holds the name came
 first for 175 of them and was in the top five for 192. For the BM25 and embeddings pair this
 workspace had before, it was 131 and 187.
@@ -681,7 +684,7 @@ developer machine. Short answer: it does not hurt.
 | --- | --- | --- | --- | --- |
 | Feature disabled | 0 | 0 | 0 | — |
 | Enabled, idle | ~0% | 0 | ~500 MB (after first search) | continuous |
-| Single query | sub-second | 0 | no growth | per query |
+| Single query | about 60 ms on a recent laptop | 0 | no growth | per query |
 | First search (cold ONNX load) | brief blip | 0 | +500 MB | once per server start |
 | Background ingest | several cores, while it embeds changed passages | 0 | ~1 GB in a **child**, freed on exit | ≤ 1×/day + on doc pulls |
 
@@ -691,6 +694,13 @@ developer is doing.
 
 **RAM loads once and stays flat** — almost all of it native memory, so it does
 not pressure V8's GC, and it does not grow with use.
+
+**The first ingest takes well under a minute on a recent laptop:** 39 seconds for the 859
+passages of both indexes, with the model already downloaded. The next one embeds only what
+changed, and took 10 seconds with nothing changed.
+
+**Every agent session has its own server.** Each client starts its own MCP process, so two
+sessions that have both searched hold the model twice, about 1 GB together.
 
 **Two processes load the model; don't double-count.** The long-lived MCP server
 loads it lazily on the first search and holds it until restart. The
@@ -834,8 +844,9 @@ Promote Qdrant to a single shared instance and make CI the only writer:
   re-running the pipeline. This is worth stating explicitly to whoever asks
   about disaster recovery.
 
-**Sizing is genuinely small** — a few hundred MB of memory and a 1 GB volume
-covers a documentation corpus comfortably. The reason to do this is developer
+**Sizing is genuinely small** — about 100 to 150 MB of disk per thousand passages, and twice
+that while a rebuild writes the new collection beside the old one. A 2 GB volume covers
+several thousand passages comfortably. The reason to do this is developer
 experience, not capacity.
 
 #### What you give up

@@ -258,8 +258,9 @@ in memory.
 **How to choose without fooling yourself** matters more than the result, because yours will
 differ:
 
-- **Lock some questions away.** 122 questions were written with their answers before any
-  search saw them, and 82 of them were not looked at until the end. The best of 340 variants
+- **Lock some questions away.** The set grew to 202 questions: 80 written while the mistakes
+  were being found, then 122 written with their answers before any search saw them. 82 of the
+  122 were not looked at until the end, which left 120 to choose with. The best of 340 variants
   is partly luck, and only questions that played no part in the choice can show how much.
   On the first 50 questions one reranker looked like a clear win. On the next 30 it lost.
 - **Write down the rule before the last run:** what has to be better, by how much, for the

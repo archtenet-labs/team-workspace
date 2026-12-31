@@ -53,7 +53,8 @@ const WORK_KINDS = {
 // Shared-backend packages whose READMEs carry context worth retrieving.
 // Hand-picked rather than globbed: most packages are thin wrappers whose
 // READMEs are one line of install instructions, and they take result slots
-// without ever being the right answer.
+// without ever being the right answer. This example does not carry that library:
+// a path that does not exist is skipped.
 const COMMON_BACKEND_PACKAGES = [
   'exception-handler',
   'cache-manager',
@@ -123,6 +124,9 @@ export const SOURCES = [
   // here" on the same vocabulary, and only one of them is a fact about the
   // system — so a ranked list that can return either is a list that sometimes
   // answers a factual question with a policy.
+  //
+  // `.ai/whoami.example.md` is a template and stays all the same: it is where "how do
+  // I tell the agent who I am" is answered.
   { base: '.ai', match: 'all', exclude: ['skills', 'rules'] },
 
   // ── Service READMEs ───────────────────────────────────────────────────────

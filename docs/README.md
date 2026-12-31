@@ -46,7 +46,7 @@ release runbooks and spikes are searched with `find_work`.
   question, a verdict, and the conditions under which the verdict expires.
 - [knowledge-sharing](./knowledge-sharing/README.md) — Long-form write-ups from
   demos and deep dives, aimed at teaching a teammate rather than answering a
-  lookup.
+  lookup. Searched with `docs_search`: they explain how something works.
 
 **Intent — describes what is planned, and is searched with `find_work` only.**
 
@@ -109,8 +109,8 @@ be found:
 **And what not to write here.** These directories describe *reality* — what the
 system does today, or what was true on a stated date. Plans and proposals
 describe *intent*, and they live in [SPECs](./SPECs/README.md) and
-[tasks](./tasks/README.md) — the two parts of `docs/` deliberately kept out of
-the index. Mixing the two is the fastest way to make search untrustworthy:
+[tasks](./tasks/README.md), which `docs_search` leaves out and `find_work`
+searches. Mixing the two is the fastest way to make search untrustworthy:
 retrieval cannot tell a plan from a description, so a proposal filed here will be
 answered as fact. When a spec ships, move what is still true into these docs and
 leave the spec behind as the decision record.
