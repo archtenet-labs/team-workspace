@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Run a docs_search query from the terminal — the same code path the MCP tool
- * uses, without an agent in the loop. With `--work`, a find_work query.
+ * uses, without an agent in the loop. With `--work`, a docs_search_work query.
  *
  * This is the debugging tool for retrieval quality. When someone says "the
  * agent could not find X", the question is whether retrieval missed it or the

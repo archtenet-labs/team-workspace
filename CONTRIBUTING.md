@@ -19,7 +19,7 @@ Agent rule files (`AGENTS.md`, `CLAUDE.md`, `.agents/AGENTS.md`,
 | **[Code Style](.ai/rules/code-style.md)** | Writing code. What the real gates are (typecheck, tests, the service starting — never the linter), when a comment earns its place, and what makes a test worth having. |
 | **[Environments & Ownership](.ai/rules/environments-and-ownership.md)** | Touching `infra/git-ops`, promoting a version, or working in a repo that might not be ours. Defines `dev` / `test` / `prod` and the one-directional promotion path. |
 | **[Local Environment](.ai/rules/local-environment.md)** | Running anything in the shell. Which commands to hand to the operator instead of running, and how to behave when the terminal degrades. |
-| **[Finding Things](.ai/rules/docs-index.md)** | Grepping, or writing a script that might already exist. Search-first with `docs_search`, plans and past work with `find_work`, and what is in neither index. |
+| **[Finding Things](.ai/rules/docs-index.md)** | Grepping, or writing a script that might already exist. Search-first with `docs_search`, plans and past work with `docs_search_work`, and what is in neither index. |
 | **[Work Triage](.ai/rules/work-triage.md)** | Starting anything new. How much process the work earns — a spec, a one-page task, or nothing — and whether new scope amends an existing spec or starts a linked one. |
 | **[Requirements & Estimates](.ai/rules/requirements-and-estimates.md)** | Writing or reviewing acceptance criteria, or sizing work. EARS criteria, the gap-interrogation checklist, one-issue-per-service slicing, Fibonacci-only points. |
 
@@ -59,8 +59,8 @@ Agent rule files (`AGENTS.md`, `CLAUDE.md`, `.agents/AGENTS.md`,
 | [`mcp/`](mcp/README.md) | The MCP server: GitLab, Jira, Grafana, MongoDB tools plus docs search. |
 | [`docs/`](docs/README.md) | Team knowledge, searched with `docs_search`. |
 | [`docs/sdlc/`](docs/sdlc/README.md) | **How work flows** from idea to verified change — the four phases, their owners, and the hand-offs. |
-| [`docs/SPECs/`](docs/SPECs/README.md) | Feature specifications. Searched with `find_work`, on purpose never with `docs_search`. |
-| [`docs/tasks/`](docs/tasks/README.md) | One-page plans for small work. Also searched with `find_work`. |
+| [`docs/SPECs/`](docs/SPECs/README.md) | Feature specifications. Searched with `docs_search_work`, on purpose never with `docs_search`. |
+| [`docs/tasks/`](docs/tasks/README.md) | One-page plans for small work. Also searched with `docs_search_work`. |
 | [`infra/git-ops/`](infra/git-ops/README.md) | The record of what is deployed to each environment. |
 | [`scripts/`](scripts/README.md) | Workspace automation, including the agent hooks under `scripts/hooks/`. |
 | [`configs/workspace-repos.json`](configs/workspace-repos.json) | The repo registry: git remote, local path, and GitLab project ID. |
@@ -122,7 +122,7 @@ in `.claude/settings.json` and portable to any agent that can run a command on a
 | --- | --- |
 | `guard-secrets.mjs` | Blocks a commit that would stage `.env`, a key file, or a token-shaped string |
 | `guard-protected-branch.mjs` | Blocks a raw `git push` to `main`/`master`, points at `gitlab_safe_push` |
-| `docs-index-staleness.mjs` | Notes that `docs_search` or `find_work` is now stale for a file you just edited |
+| `docs-index-staleness.mjs` | Notes that `docs_search` or `docs_search_work` is now stale for a file you just edited |
 | `validate-overlay.mjs` | Builds a git-ops overlay you just edited, so a broken one surfaces immediately |
 | `docs-delivery-gate.mjs` | After a push, makes the `docs/` deliverable a tracked step rather than an intention |
 

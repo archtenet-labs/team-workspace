@@ -6,7 +6,7 @@ flows, and cross-service conventions.
 This directory is also the **primary corpus** for the workspace's AI context
 layer: an agent connected to the [MCP server](../mcp/README.md) can locate any
 section here with `docs_map` (always available), `docs_search` (by
-meaning and by exact name) or `find_work` (the same, over plans and records). See
+meaning and by exact name) or `docs_search_work` (the same, over plans and records). See
 [RAG over the Team Documentation](./architecture/docs-rag.md) for how that
 works and why it is shaped the way it is.
 
@@ -33,7 +33,7 @@ Ordered by how they age, which is also how they should be read.
   operational runbooks.
 
 **Records — true as of a date, and deliberately not updated afterwards.** Incidents,
-release runbooks and spikes are searched with `find_work`.
+release runbooks and spikes are searched with `docs_search_work`.
 
 - [incidents](./incidents/README.md) — Security and production incidents: what
   happened, whether it reached us, and what each person has to run.
@@ -48,7 +48,7 @@ release runbooks and spikes are searched with `find_work`.
   demos and deep dives, aimed at teaching a teammate rather than answering a
   lookup. Searched with `docs_search`: they explain how something works.
 
-**Intent — describes what is planned, and is searched with `find_work` only.**
+**Intent — describes what is planned, and is searched with `docs_search_work` only.**
 
 - [SPECs](./SPECs/README.md) — Feature specifications, for work big enough to
   earn one. **Never in the results of `docs_search`**, and the README explains why
@@ -109,7 +109,7 @@ be found:
 **And what not to write here.** These directories describe *reality* — what the
 system does today, or what was true on a stated date. Plans and proposals
 describe *intent*, and they live in [SPECs](./SPECs/README.md) and
-[tasks](./tasks/README.md), which `docs_search` leaves out and `find_work`
+[tasks](./tasks/README.md), which `docs_search` leaves out and `docs_search_work`
 searches. Mixing the two is the fastest way to make search untrustworthy:
 retrieval cannot tell a plan from a description, so a proposal filed here will be
 answered as fact. When a spec ships, move what is still true into these docs and

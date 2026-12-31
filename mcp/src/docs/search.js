@@ -20,7 +20,7 @@ export async function findSections(qdrant, question, limit = 5) {
   return points.map((p) => ({ ...p.payload, score: p.score / tokens.length }));
 }
 
-/** One search tool over one index: docs_search by default, find_work with INDEXES.work. */
+/** One search tool over one index: docs_search by default, docs_search_work with INDEXES.work. */
 export class DocsSearchTools {
   constructor(config = {}, index = INDEXES.docs) {
     this.index = index;

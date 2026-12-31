@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Print the full, resolved list of files that feed each index: docs_search, then
- * find_work. Rules live in src/docs/sources.js; this expands them against the
+ * docs_search_work. Rules live in src/docs/sources.js; this expands them against the
  * workspace.
  * Run:  yarn docs:sources
  */

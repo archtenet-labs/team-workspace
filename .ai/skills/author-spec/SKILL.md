@@ -97,7 +97,8 @@ service-scoped tasks exist to make safe.
 Ground the spec in reality. Never draft from the ticket text alone.
 
 1. `docs_search` the problem and read what comes back: architecture, business flows, the
-   service README. Then ask `find_work` for earlier specs, spikes and incidents on it. See [`docs-index.md`](../../rules/docs-index.md).
+   service README. Then ask `docs_search_work` for earlier specs, spikes and incidents on it. See
+   [`docs-index.md`](../../rules/docs-index.md).
 2. Read the target repos to find the existing patterns, DTOs and cross-service dependencies
    the design has to fit. [`configs/workspace-repos.json`](../../../configs/workspace-repos.json)
    maps every repo to its `localPath` and `projectId`.
@@ -263,8 +264,8 @@ If a new spec is agreed, keep the history navigable. This part is not optional:
 3. Name the next role and action:
    - Stage A → "ready for an architect or developer to complete."
    - Stage B → "ready to implement — see `tasks.md`."
-4. Say that `find_work` finds the spec after the next ingest and `docs_search` never will, and
-   that whoever picks it up should be pointed at the path.
+4. Say that `docs_search_work` finds the spec after the next ingest and `docs_search` never will,
+   and that whoever picks it up should be pointed at the path.
 
 ---
 

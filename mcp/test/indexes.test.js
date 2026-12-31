@@ -8,7 +8,7 @@ import { collectDocFiles, INDEXES } from '../src/docs/sources.js';
 
 const filesOf = (root, index) => collectDocFiles(root, index.sources).map(({ rel }) => rel);
 
-test('plans and dated records go to find_work, and nothing is in both indexes', (t) => {
+test('plans and dated records go to docs_search_work, and nothing is in both indexes', (t) => {
   const root = mkdtempSync(join(tmpdir(), 'docs-sources-'));
   t.after(() => rmSync(root, { recursive: true }));
   for (const file of [

@@ -1,7 +1,7 @@
 # TW-42 — Price Lock at Checkout
 
 > **An invented example** for the demo shop in this repository. Nothing here is built or
-> planned for a real product; it shows what a spec looks like, and gives `find_work`
+> planned for a real product; it shows what a spec looks like, and gives `docs_search_work`
 > something to find.
 
 **Status: planned, not built.** What checkout does today is in

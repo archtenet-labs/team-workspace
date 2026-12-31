@@ -1,7 +1,7 @@
 # Docs Search — Operations Runbook
 
 Diagnosing and repairing the two search indexes: `docs_search` (how things work now) and
-`find_work` (plans and past work). One ingest builds both, and every command here covers
+`docs_search_work` (plans and past work). One ingest builds both, and every command here covers
 both.
 
 Related: [RAG design](../architecture/docs-rag.md) ·
@@ -62,7 +62,7 @@ notice. For a one-off question, run a query the same way the agent does:
 ```bash
 yarn docs:query "how do services report errors"
 yarn docs:query --limit 10 --explain "role:workspace:team_lead"
-yarn docs:query --work "is anyone changing the checkout price check"   # find_work
+yarn docs:query --work "is anyone changing the checkout price check"   # docs_search_work
 ```
 
 `--explain` adds which exact names the question has and which results lead because they hold
@@ -89,7 +89,7 @@ different causes and therefore two different fixes:
 | Results miss a file you can see on disk | file is not in the corpus | `yarn docs:sources` — add it to `sources.js` if it belongs |
 | `docs:eval` or `docs:health` says the index was built with other settings | the model, its revision or the passage format changed since the last ingest | `yarn docs:ingest` embeds everything again |
 | The ingest warns that it left out a secret | a committed file holds a token, a key or a password | rotate it and remove it from the file; the index never held it |
-| Answers describe a feature that doesn't exist | a spec or task doc is in the `docs_search` corpus | Move it to the `find_work` list in `sources.js` — [why](../architecture/docs-rag.md#case-study-why-specs-and-tasks-are-the-worst-offenders) |
+| Answers describe a feature that doesn't exist | a spec or task doc is in the `docs_search` corpus | Move it to the `docs_search_work` list in `sources.js` — [why](../architecture/docs-rag.md#case-study-why-specs-and-tasks-are-the-worst-offenders) |
 | Results got gradually worse over months | corpus growth crowding the top ranks | `yarn docs:eval`, then review corpus hygiene |
 | `QDRANT_ENGINE` errors / wrong engine | engine not installed, or misnamed | `yarn qdrant status`; [runtime options](./qdrant-runtimes.md) |
 | More than one collection per index in `/collections` | an ingest died before its alias swap | next ingest sweeps it; or `yarn docs:health` for the names |

@@ -20,7 +20,7 @@
  * file with the wrong section still sends the reader to the wrong place, and a
  * score that counts files calls that a success. Both scores are printed; the
  * thresholds apply to the section score. A case asks docs_search unless it says
- * `"tool": "find_work"`; each tool is scored on its own, against its own thresholds.
+ * `"tool": "docs_search_work"`; each tool is scored on its own, against its own thresholds.
  *
  * Run:
  *   yarn docs:eval                 # summary + failures

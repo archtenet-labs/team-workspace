@@ -54,7 +54,7 @@ Runs as a **stdio-only** MCP server. Configuration is loaded from the workspace 
 
 - **`docs_map`** — Structured outline (table of contents) of all docs under `docs/`: every file → its sections → line ranges, each with a one-line summary. Always available, no extra dependencies. Use it to locate the right doc/section, then read that file.
 - **`docs_search`** *(opt-in)* — Search by meaning and by exact name over the documentation of how things work now, returning the most relevant sections as pointers (path, heading, line range, snippet, score). A local model (Transformers.js) makes one vector per token, Qdrant compares them, and passages that hold a rare name from the question come first. Available only when `DOCS_SEARCH_ENABLED=true` and the index has been built (see [Docs Search](#docs-search-docs_search-opt-in)).
-- **`find_work`** *(opt-in)* — The same search over planned and past work: specs, task plans, release runbooks, spikes and incidents. Each result names its kind. It has its own index, so a plan never appears among the answers about how things work now.
+- **`docs_search_work`** *(opt-in)* — The same search over planned and past work, open or closed: specs, task plans, release runbooks, spikes and incidents. Each result names its kind. It has its own index, so a plan never appears among the answers about how things work now.
 
 > [!CAUTION]
 > **Security and Data Privacy Warnings:**
@@ -89,15 +89,15 @@ See `example.env` in the workspace root for a complete template.
 | `JIRA_TEAMS` | no | JSON object mapping team aliases to team IDs |
 | `GRAFANA_ENVS` | no | JSON object with Grafana environment credentials |
 | `MONGODB_ENVS` | no | JSON object with MongoDB connection strings |
-| `DOCS_SEARCH_ENABLED` | no | Enable the opt-in search tools, `docs_search` and `find_work` (default `false`) |
+| `DOCS_SEARCH_ENABLED` | no | Enable the opt-in search tools, `docs_search` and `docs_search_work` (default `false`) |
 | `QDRANT_URL` | no | Qdrant endpoint used by both (default `http://127.0.0.1:6333`) |
 | `QDRANT_ENGINE` | no | Container engine to use: `docker` or `wslc` (default `docker`) |
 | `DOCS_RAG_COLLECTION`| no | Qdrant alias of the `docs_search` index (default `workspace_docs`) |
-| `DOCS_RAG_WORK_COLLECTION`| no | Qdrant alias of the `find_work` index (default `workspace_work`) |
+| `DOCS_RAG_WORK_COLLECTION`| no | Qdrant alias of the `docs_search_work` index (default `workspace_work`) |
 
 ## Docs Search (`docs_search`, opt-in)
 
-`docs_map` works out of the box with no extra setup. `docs_search` and `find_work` add search by meaning and by exact name, the first over the workspace documentation, the second over plans and past work. Both are **disabled by default**, so the server runs without embedding/Qdrant dependencies for anyone who doesn't need it. The heavy dependencies (`@huggingface/transformers`, `@qdrant/js-client-rest`) are `optionalDependencies` and are loaded only when the feature is enabled.
+`docs_map` works out of the box with no extra setup. `docs_search` and `docs_search_work` add search by meaning and by exact name, the first over the workspace documentation, the second over plans and past work. Both are **disabled by default**, so the server runs without embedding/Qdrant dependencies for anyone who doesn't need it. The heavy dependencies (`@huggingface/transformers`, `@qdrant/js-client-rest`) are `optionalDependencies` and are loaded only when the feature is enabled.
 
 To enable it:
 
@@ -141,7 +141,7 @@ You normally don't need these — they're for forcing an action or debugging:
 # Diagnose
 yarn docs:health          # is the index healthy? alias, contents, orphans, freshness
 yarn docs:eval            # does it still return GOOD answers? (run monthly)
-yarn docs:query "..."     # run a search from the terminal (--explain shows the exact names it used, --work asks find_work)
+yarn docs:query "..."     # run a search from the terminal (--explain shows the exact names it used, --work asks docs_search_work)
 yarn docs:sources         # print the full list of files in each index
 
 # Build
@@ -179,7 +179,7 @@ For `docs_search`:
 - **`infra/`, `configs/`, `scripts/`** — tooling READMEs.
 - Individual files: workspace `README.md` and `mcp/README.md`.
 
-For `find_work`: everything in `docs/SPECs/`, `docs/tasks/`, `docs/release/`,
+For `docs_search_work`: everything in `docs/SPECs/`, `docs/tasks/`, `docs/release/`,
 `docs/spikes/` and `docs/incidents/`, without the templates.
 
 Every file is read through `src/docs/redact.js` first, which leaves out private keys,
@@ -190,7 +190,7 @@ this setup elsewhere:
 
 | Excluded | Why |
 |---|---|
-| Feature specs, task documents and dated records | Searched with `find_work` only. They describe *intent*, or one day, and retrieval cannot tell a plan from a description, so a spec for an unbuilt feature reads like documentation of a working one. |
+| Feature specs, task documents and dated records | Searched with `docs_search_work` only. They describe *intent*, or one day, and retrieval cannot tell a plan from a description, so a spec for an unbuilt feature reads like documentation of a working one. |
 | Agent skills (`.ai/skills/` and every mirror) | Instructions *to* an agent, not knowledge *about* the system — and each agent already receives them through its own wrapper. |
 | `CHANGELOG.md`, `_template/` | Rewritten by CI on every pipeline; placeholder prose that matches structural queries. |
 
@@ -312,7 +312,7 @@ src/
     ├── qdrant-runtime.js # auto-start Qdrant via docker/wslc
     ├── ingest-state.js   # daily auto-ingest state
     ├── bootstrap.js  # startup wiring
-    ├── search.js     # docs_search and find_work implementation
+    ├── search.js     # docs_search and docs_search_work implementation
     └── schemas.js    # docs tool schemas
 
 agent-configs/            # absolute-path templates for clients without a workspace config
@@ -341,7 +341,7 @@ decides that first.
   `description` in `src/<service>/schemas.js` — not in prose in the tool description.
 - **Prefer one tool with a mode parameter to near-duplicates.** When two candidate tools would
   share a schema, register one and add a parameter that selects the behaviour. `docs_search`
-  and `find_work` are the exception, because they differ in what a result proves. With one
+  and `docs_search_work` are the exception, because they differ in what a result proves. With one
   tool, a call that leaves the parameter out would answer a question about today from a plan.
 - **Data-access tools are read-only by default.** The warning under [Features](#features)
   applies to any new tool that reads a data store, not only to `mongodb_*`.

@@ -1,8 +1,7 @@
 # Evaluating Retrieval Quality
 
-A periodic check that `docs_search` and `find_work` still return *good answers* — as opposed to
-[`docs:health`](./docs-rag-operations.md), which only checks that the plumbing
-works.
+A periodic check that `docs_search` and `docs_search_work` still return *good answers* — as
+opposed to [`docs:health`](./docs-rag-operations.md), which only checks that the plumbing works.
 
 ```bash
 yarn docs:eval              # summary + failures
@@ -123,7 +122,7 @@ The set lives in [`mcp/docs-eval.json`](../../mcp/docs-eval.json).
     },
     {
       "query": "what did we decide about Redis Streams",
-      "tool": "find_work",
+      "tool": "docs_search_work",
       "expect": [
         { "file": "docs/spikes/2026-08-20-redis-streams-for-recalculations.md", "sections": ["The Verdict"] }
       ]

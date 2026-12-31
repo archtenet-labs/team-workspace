@@ -132,7 +132,7 @@ tooling keeps you inside.
 | [`git-workflow.md`](../../.ai/rules/git-workflow.md) | Branch names, Conventional Commit types and what each does to the version, `gitlab_safe_push`, and what an MR description is for |
 | [`code-style.md`](../../.ai/rules/code-style.md) | The real gates are typecheck, tests and the service starting — never the linter |
 | [`environments-and-ownership.md`](../../.ai/rules/environments-and-ownership.md) | `dev` → `test` → `prod`, one direction; which repos are ours and which are read-only reference |
-| [`docs-index.md`](../../.ai/rules/docs-index.md) | Search before you build; what `docs_search` and `find_work` cover, and what is in neither |
+| [`docs-index.md`](../../.ai/rules/docs-index.md) | Search before you build; what `docs_search` and `docs_search_work` cover, and what is in neither |
 | [`local-environment.md`](../../.ai/rules/local-environment.md) | Which commands the agent hands to the operator instead of running |
 
 ### Artifacts

@@ -2,7 +2,7 @@
 /**
  * docs-index-staleness.mjs — PostToolUse(Edit|Write|MultiEdit)
  *
- * Says, once per file, that `docs_search` or `find_work` is now stale for something
+ * Says, once per file, that `docs_search` or `docs_search_work` is now stale for something
  * just edited.
  *
  * The failure this prevents is quiet and expensive: the agent edits a doc, then

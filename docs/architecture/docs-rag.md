@@ -2,7 +2,7 @@
 
 How the workspace makes its own markdown searchable by an AI agent: a local
 retrieval layer that compares a question with the text word by word, exposed as two MCP tools:
-`docs_search` for how things work now, `find_work` for plans and past work.
+`docs_search` for how things work now, `docs_search_work` for plans and past work.
 
 - **Operations and troubleshooting:** [Docs Search Operations](../guides/docs-rag-operations.md)
 - **What triggers a rebuild:** [Workspace Automation](../guides/workspace-automation.md)
@@ -82,7 +82,7 @@ two separate corpora, so that a plan never answers a question about the present.
 | --- | --- | --- | --- |
 | `docs_map` | Table of contents of `docs/`: every file → H2/H3 sections → line ranges + a one-line summary each | none | ✅ yes |
 | `docs_search` | Ranked section pointers across the curated corpus of how things work **now** | embedding model + Qdrant | ⛳ opt-in (`DOCS_SEARCH_ENABLED`) |
-| `find_work` | The same pointers, each with its `kind`, across specs, task plans, release runbooks, spikes and incidents | the same | ⛳ the same switch |
+| `docs_search_work` | The same pointers, each with its `kind`, across specs, task plans, release runbooks, spikes and incidents | the same | ⛳ the same switch |
 
 `docs_map` is the zero-dependency fallback. It parses markdown headings on
 demand (milliseconds) and is *always* available, so a team gets most of the
@@ -106,7 +106,7 @@ the wider curated corpus below.
         ┌───────────────────── AI agent (Claude, Kiro, Cline…) ───────────────┐
         │                    calls tools over MCP (stdio)                     │
         └──────────────┬───────────────────────────────────────┬──────────────┘
-                       │ docs_search / find_work (query, limit)│ docs_map(filter)
+                       │ docs_search, docs_search_work         │ docs_map(filter)
                        ▼                                       ▼
    ┌────────────────────────────────────────────┐   ┌──────────────────────────┐
    │ QUERY PATH  (src/docs/search.js)           │   │ OUTLINE PATH (tools.js)  │
@@ -144,7 +144,7 @@ Each module is one responsibility, which is what makes the design portable:
 | `mcp/src/docs/recipe.js` | The settings a vector was made with, and which stored vectors can be reused |
 | `mcp/src/docs/qdrant.js` | Client, query, blue-green alias lifecycle, retries |
 | `mcp/src/docs/ranking.js` | From passages to sections: rare names first, one result per section |
-| `mcp/src/docs/search.js` | Query-time orchestration (`docs_search`, `find_work`) |
+| `mcp/src/docs/search.js` | Query-time orchestration (`docs_search`, `docs_search_work`) |
 | `mcp/src/docs/bootstrap.js` | Startup: auto-start Qdrant, validate index, auto-rebuild |
 | `mcp/src/docs/qdrant-runtime.js` | Auto-start the local Qdrant container |
 | `mcp/src/docs/ingest-state.js` | Daily-refresh bookkeeping |
@@ -175,8 +175,8 @@ Each entry is one of four shapes:
 ```
 
 There are two such lists: `SOURCES` for `docs_search` and `WORK_SOURCES` for
-`find_work`. Inspect both, resolved to files, at any time — it is instant, and it is the only way to
-see what a `depth` or `exclude` rule actually did:
+`docs_search_work`. Inspect both, resolved to files, at any time — it is instant, and it is the
+only way to see what a `depth` or `exclude` rule actually did:
 
 ```bash
 cd mcp && yarn docs:sources
@@ -196,7 +196,7 @@ stripped of "…according to a plan from last quarter".
 
 ### What this workspace deliberately keeps out
 
-Out of `docs_search`, and searched with `find_work` instead:
+Out of `docs_search`, and searched with `docs_search_work` instead:
 
 | Kept apart | Why |
 | --- | --- |
@@ -246,14 +246,14 @@ retrieval layer, whose premise is that a ranked pointer is cheap enough to act
 on.
 
 **What to do instead.** Specs stay in the repo and stay findable, through a tool
-of their own. `find_work` searches a **separate collection**: specs, task plans,
+of their own. `docs_search_work` searches a **separate collection**: specs, task plans,
 release runbooks, spikes and incidents. The caller chooses between *"what is
-true?"* and *"what is planned, or was done?"*, and every `find_work` result names
+true?"* and *"what is planned, or was done?"*, and every `docs_search_work` result names
 its kind. The two never compete in one undifferentiated ranked list.
 
 The example in this repository shows why. Ask `docs_search` what happens when a
 price changes during checkout, and the answer is the 409 that customers get today.
-Ask `find_work` whether anybody wants to change that, and the answer is
+Ask `docs_search_work` whether anybody wants to change that, and the answer is
 [TW-42](../SPECs/TW-42-price-lock/README.md), a plan to hold the price. In one
 list, the plan would answer the first question too, with more detail and no hint
 that it was never built.
@@ -355,7 +355,7 @@ plausible, semantically wrong.
 precisely so rule 2 can win.
 
 Chunk payload stored per point: `filePath`, `headingPath`, `text`, `startLine`,
-`endLine`, `names`, `hash` and `recipe`, plus `kind` in the `find_work` index. The line range
+`endLine`, `names`, `hash` and `recipe`, plus `kind` in the `docs_search_work` index. The line range
 is what lets the agent read exactly the right slice of the file afterwards; the hash
 and the recipe are what let the next ingest
 [reuse the vectors](#6-ingestion-end-to-end).
@@ -520,7 +520,7 @@ cd mcp && yarn docs:query --explain "how do services report errors"
 
 `scripts/ingest-docs.mjs`: **collect → redact → chunk → embed what changed →
 upsert → atomic alias swap**, with progress. It runs once for `docs_search` and once for
-`find_work`.
+`docs_search_work`.
 
 **Secrets are taken out first.** `redact.js` replaces private keys, provider tokens
 and the password in a URL before the text is chunked, so neither the index nor a
@@ -662,8 +662,8 @@ into a server everyone depends on for GitLab, Jira, Grafana and Mongo tooling.
    `@qdrant/js-client-rest` are declared as **`optionalDependencies`** and
    loaded via dynamic `import()` at first use. If the model is missing, or
    Qdrant is down, or the container engine doesn't exist on this machine, **only
-   `docs_search` and `find_work` fail** — every other tool is untouched, and `docs_map` keeps
-   working with no dependencies at all.
+   `docs_search` and `docs_search_work` fail** — every other tool is untouched, and `docs_map`
+   keeps working with no dependencies at all.
 4. **Errors are values, not exceptions.** Every tool returns
    `{ success, data, message }`, so a failure is a readable message the agent can
    act on ("Run `yarn docs:ingest` first") rather than a protocol-level error.

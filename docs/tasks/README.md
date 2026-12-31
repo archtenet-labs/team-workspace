@@ -47,9 +47,9 @@ actually shipped: [Docs delivery](../sdlc/03-development.md#docs-delivery).
 Task files are implemented by [`implement-task`](../../.ai/skills/implement-task/SKILL.md),
 which owns git setup, implementation, the quality gates, the MR, and the docs deliverable.
 
-## Searched with `find_work`
+## Searched with `docs_search_work`
 
-One-pagers are in the `find_work` index and not in `docs_search`, for the same reason
+One-pagers are in the `docs_search_work` index and not in `docs_search`, for the same reason
 [specs](../SPECs/README.md#excluded-from-the-search-index--on-purpose) are: these
 files describe **intent**, and retrieval cannot tell a plan from a description of something
 that exists. A finished task's durable output is the code, plus whatever it added to the

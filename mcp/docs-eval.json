@@ -1,5 +1,5 @@
 {
-  "$comment": "Golden set for `yarn docs:eval`. Each case is a question a teammate would actually ask, plus every section that answers it on its own. A section is named by its own heading, exactly as it is written; a subsection is listed separately when it answers too. Where a file repeats a heading, the label adds the one above it, joined with ' > '. A case asks docs_search unless its `tool` says find_work. Write the labels before you look at any ranking, or you will label what the search already finds. Add a case whenever someone reports a bad search result: that is how the set stays honest about YOUR corpus rather than about retrieval in the abstract.",
+  "$comment": "Golden set for `yarn docs:eval`. Each case is a question a teammate would actually ask, plus every section that answers it on its own. A section is named by its own heading, exactly as it is written; a subsection is listed separately when it answers too. Where a file repeats a heading, the label adds the one above it, joined with ' > '. A case asks docs_search unless its `tool` says docs_search_work. Write the labels before you look at any ranking, or you will label what the search already finds. Add a case whenever someone reports a bad search result: that is how the set stays honest about YOUR corpus rather than about retrieval in the abstract.",
   "$runs": [
     {
       "measuredOn": "2026-09-05",
@@ -79,14 +79,14 @@
       }
     }
   ],
-  "$noise": "Compare the trend across runs, not absolute values. With 201 docs_search cases one query moving rank shifts recall@1 by about 0.5 points and MRR by up to 0.005, so look for a consistent direction before concluding anything. find_work has 10 cases over a handful of example files: they check that it works, not how good it is.",
+  "$noise": "Compare the trend across runs, not absolute values. With 201 docs_search cases one query moving rank shifts recall@1 by about 0.5 points and MRR by up to 0.005, so look for a consistent direction before concluding anything. docs_search_work has 10 cases over a handful of example files: they check that it works, not how good it is.",
   "thresholds": {
     "docs_search": {
       "recallAt1": 0.62,
       "recallAt5": 0.88,
       "mrr": 0.73
     },
-    "find_work": {
+    "docs_search_work": {
       "recallAt1": 0.6,
       "recallAt5": 0.8,
       "mrr": 0.65
@@ -1421,7 +1421,7 @@
     },
     {
       "query": "is anyone planning to hold the price while a customer pays",
-      "tool": "find_work",
+      "tool": "docs_search_work",
       "expect": [
         { "file": "docs/SPECs/TW-42-price-lock/README.md", "sections": ["TW-42 — Price Lock at Checkout", "Intent", "Summary"] },
         { "file": "docs/SPECs/TW-42-price-lock/requirements.md", "sections": ["Introduction", "Requirement 1: The price holds during checkout"] },
@@ -1430,7 +1430,7 @@
     },
     {
       "query": "how long will a locked price be kept",
-      "tool": "find_work",
+      "tool": "docs_search_work",
       "expect": [
         { "file": "docs/SPECs/TW-42-price-lock/README.md", "sections": ["Summary"] },
         { "file": "docs/SPECs/TW-42-price-lock/requirements.md", "sections": ["Requirement 1: The price holds during checkout > Acceptance Criteria"] },
@@ -1439,56 +1439,56 @@
     },
     {
       "query": "why not keep the price lock in the shared cache",
-      "tool": "find_work",
+      "tool": "docs_search_work",
       "expect": [
         { "file": "docs/SPECs/TW-42-price-lock/design.md", "sections": ["Where the Lock Is Stored"] }
       ]
     },
     {
       "query": "what did we decide about Redis Streams",
-      "tool": "find_work",
+      "tool": "docs_search_work",
       "expect": [
         { "file": "docs/spikes/2026-08-20-redis-streams-for-recalculations.md", "sections": ["The Verdict"] }
       ]
     },
     {
       "query": "what would make us look at streams again",
-      "tool": "find_work",
+      "tool": "docs_search_work",
       "expect": [
         { "file": "docs/spikes/2026-08-20-redis-streams-for-recalculations.md", "sections": ["What Would Change the Answer"] }
       ]
     },
     {
       "query": "why did the catalogue show an old owner name in September",
-      "tool": "find_work",
+      "tool": "docs_search_work",
       "expect": [
         { "file": "docs/incidents/2026-09-14-stale-owner-names/README.md", "sections": ["How It Reached Us", "What Happened"] }
       ]
     },
     {
       "query": "what did we change after the stale names incident",
-      "tool": "find_work",
+      "tool": "docs_search_work",
       "expect": [
         { "file": "docs/incidents/2026-09-14-stale-owner-names/README.md", "sections": ["What Changed as a Result"] }
       ]
     },
     {
       "query": "how do we rotate the cache passwords during the release",
-      "tool": "find_work",
+      "tool": "docs_search_work",
       "expect": [
         { "file": "docs/release/26.3.2/rotate-cache-credentials.md", "sections": ["The Commands"] }
       ]
     },
     {
       "query": "can the password rotation be undone",
-      "tool": "find_work",
+      "tool": "docs_search_work",
       "expect": [
         { "file": "docs/release/26.3.2/rotate-cache-credentials.md", "sections": ["How to Roll Back"] }
       ]
     },
     {
       "query": "TW-57",
-      "tool": "find_work",
+      "tool": "docs_search_work",
       "expect": [
         { "file": "docs/tasks/TW-57.task.md", "sections": ["TW-57 — Tell Callers When to Retry a Full Queue", "Intent", "Context"] }
       ],

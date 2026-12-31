@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Ingest the workspace knowledge base into Qdrant, one index after the other
- * (docs_search, then find_work):
+ * (docs_search, then docs_search_work):
  *   collect sources (see src/docs/sources.js) -> remove secrets -> chunk -> embed
  *   -> upsert
  *

@@ -50,7 +50,7 @@ A light, fast investigation — enough to judge complexity, not a design. Keep i
 step exists to make the triage honest, not to pre-empt Phase 2.
 
 1. **Search before reading.** `docs_search` the *problem*, not the filename — the team may
-   already have solved it. Then ask `find_work` whether it is already planned, or was
+   already have solved it. Then ask `docs_search_work` whether it is already planned, or was
    investigated before: a prior spec or spike changes the triage. See
    [`docs-index.md`](../../rules/docs-index.md).
 2. **Locate the target repos.** [`configs/workspace-repos.json`](../../../configs/workspace-repos.json)

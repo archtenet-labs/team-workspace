@@ -54,7 +54,7 @@ Short. Four sections, and the first two are the point:
 some are permanently true, some expire the moment a library releases — and a filename date is
 what lets a reader judge before reading.
 
-Spikes are searched with `find_work`, together with specs, tasks, runbooks and incidents, and
+Spikes are searched with `docs_search_work`, together with specs, tasks, runbooks and incidents, and
 stay out of `docs_search`, which answers how things work now. A result is still one section
 without the page around it, so the verdict paragraph has to carry its own date context:
 write "as of March 2026, the driver does not support X" rather than "the driver does not

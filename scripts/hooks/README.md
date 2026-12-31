@@ -45,8 +45,8 @@ exists to prevent.
 
 ### `docs-index-staleness.mjs` — PostToolUse(Edit|Write) · reports
 
-After a markdown edit, checks whether `docs_search` or `find_work` searches the file and, if so,
-says that tool is now stale for it — along with how old the index already was.
+After a markdown edit, checks whether `docs_search` or `docs_search_work` searches the file and, if
+so, says that tool is now stale for it — along with how old the index already was.
 
 **Corpus membership is evaluated against `mcp/src/docs/sources.js` itself**, which
 lists the files of both indexes. Re-implementing the corpus rules here would create a second copy that

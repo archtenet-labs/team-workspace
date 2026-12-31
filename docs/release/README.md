@@ -18,7 +18,7 @@ cache to clear, a feature flag to flip in a particular order.
 - 26.3.2 — [Rotate the shared cache passwords](./26.3.2/rotate-cache-credentials.md)
   *An invented example.*
 
-Runbooks are searched with `find_work`, not with `docs_search`: they record what one release
+Runbooks are searched with `docs_search_work`, not with `docs_search`: they record what one release
 needed, not how the system works now.
 
 ---

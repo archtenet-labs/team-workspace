@@ -84,7 +84,7 @@ Without any extra dependencies, the MCP server provides:
 Two tools search by meaning and by exact name, with a local Qdrant vector database and a local model (Transformers.js):
 
 - `docs_search` — how things work now: team docs, service and library READMEs, and deployment manuals.
-- `find_work` — planned and past work: specs, task plans, release runbooks, spikes and incidents.
+- `docs_search_work` — planned and past work, open or closed: specs, task plans, release runbooks, spikes and incidents.
 
 ### How to Enable
 
@@ -118,7 +118,7 @@ The indexer runs on startup (if the index is missing) and schedules a daily rebu
 3. Once successful, the `workspace_docs` alias is atomically pointed to the new collection.
 4. The old collection is dropped.
 
-The same steps then run for `find_work` and its alias `workspace_work`.
+The same steps then run for `docs_search_work` and its alias `workspace_work`.
 This guarantees search never goes down during ingestion.
 
 ---

@@ -80,7 +80,7 @@ that exists only in code or a commit message.
 ## Excluded from the search index — on purpose
 
 Specs are not in the index of `docs_search`. They have their own, together with task plans,
-release runbooks, spikes and incidents, behind a tool of their own: **`find_work`**. Both
+release runbooks, spikes and incidents, behind a tool of their own: **`docs_search_work`**. Both
 lists are in [`mcp/src/docs/sources.js`](../../mcp/src/docs/sources.js).
 
 Specs describe **intent**. The rest of `docs/` describes **reality**. Retrieval cannot tell
@@ -96,8 +96,8 @@ Full reasoning, including the duplication and trust-erosion effects:
 [Corpus hygiene](../architecture/docs-rag.md#case-study-why-specs-and-tasks-are-the-worst-offenders).
 
 **Two tools make the question explicit.** The caller chooses between "what is true?"
-(`docs_search`) and "what is planned, or was done?" (`find_work`), instead of being handed a
-blend with no way to tell which is which. Every `find_work` result also names its kind, so a
+(`docs_search`) and "what is planned, or was done?" (`docs_search_work`), instead of being handed a
+blend with no way to tell which is which. Every `docs_search_work` result also names its kind, so a
 spec arrives as a spec. The skills that work on one spec
 ([`implement-task`](../../.ai/skills/implement-task/SKILL.md),
 [`review-mr`](../../.ai/skills/review-mr/SKILL.md)) still open it by path.

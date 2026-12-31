@@ -1,6 +1,6 @@
 /**
  * Which workspace files feed the two indexes: docs_search, for how things
- * work today, and find_work, for planned and past work.
+ * work today, and docs_search_work, for planned and past work.
  *
  * This is a DECLARATIVE corpus definition, deliberately hand-curated rather
  * than "index every .md in the workspace". A workspace with a dozen cloned
@@ -39,7 +39,7 @@ const IGNORE_DIRS = new Set([
 
 /**
  * The folders of docs/ that hold plans and dated records, by the kind of work a
- * file in them describes. They feed find_work; only their READMEs, which say how
+ * file in them describes. They feed docs_search_work; only their READMEs, which say how
  * the folder is used, feed docs_search.
  */
 const WORK_KINDS = {
@@ -71,7 +71,7 @@ export const SOURCES = [
   { base: 'docs', match: 'all', exclude: Object.keys(WORK_KINDS) },
   ...Object.keys(WORK_KINDS).map((dir) => ({ file: `docs/${dir}/README.md` })),
 
-  // ── In find_work, not here: specs, tasks and dated records ───────────────
+  // ── In docs_search_work, not here: specs, tasks and dated records ────────
   //
   // Specs (docs/SPECs/) and task one-pagers (docs/tasks/) describe INTENT — what
   // someone plans to build. Release runbooks, spikes and incidents describe ONE
@@ -152,7 +152,7 @@ export const SOURCES = [
   { file: 'mcp/README.md' },  // this MCP server
 ];
 
-/** The corpus of find_work. Templates and the folders' own READMEs are not work. */
+/** The corpus of docs_search_work. Templates and the folders' own READMEs are not work. */
 export const WORK_SOURCES = Object.entries(WORK_KINDS).map(([dir, kind]) => ({
   base: `docs/${dir}`,
   match: 'all',
@@ -169,7 +169,7 @@ export const INDEXES = {
     alias: process.env.DOCS_RAG_COLLECTION || 'workspace_docs',
   },
   work: {
-    tool: 'find_work',
+    tool: 'docs_search_work',
     sources: WORK_SOURCES,
     alias: process.env.DOCS_RAG_WORK_COLLECTION || 'workspace_work',
   },
@@ -196,7 +196,7 @@ function walk(absDir, { accept, maxDepth = Infinity, exclude }, depth = 0, out =
 /**
  * Resolve a corpus definition against the workspace root into a de-duplicated,
  * sorted list of { abs, rel, kind } markdown files (rel = workspace-relative
- * posix path; kind only for find_work).
+ * posix path; kind only for docs_search_work).
  *
  * Missing paths are skipped silently: entries may point at repos that this
  * developer has not cloned yet, and a partial corpus is the normal state.

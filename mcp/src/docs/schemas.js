@@ -31,7 +31,7 @@ export const docsSearchToolSchemas = [
       'across the workspace. Returns the most relevant sections as pointers (workspace-relative ' +
       'file path, heading, line range, snippet, score) so you can then read the full file. ' +
       'Ask in your own words, or give an exact name such as role:workspace:team_lead. ' +
-      'Describes how things work now; plans and dated records are in find_work. ' +
+      'Describes how things work now; plans and dated records are in docs_search_work. ' +
       'Opt-in: only available when DOCS_SEARCH_ENABLED=true and the index has been built.',
     inputSchema: {
       type: 'object',
@@ -50,12 +50,12 @@ export const docsSearchToolSchemas = [
     },
   },
   {
-    name: 'find_work',
+    name: 'docs_search_work',
     description:
-      'Search planned and past work when you need to know what is intended, what was decided or what ' +
-      'happened: specs, task plans, release runbooks, spikes and incidents. Returns pointers like ' +
-      'docs_search, each with its kind. A result is a plan or a record of its date, never proof of how ' +
-      'the system works now.',
+      'Search planned and past work, open or closed, when you need to know what is intended, what was ' +
+      'decided or what happened: specs, task plans, release runbooks, spikes and incidents. Returns ' +
+      'pointers like docs_search, each with its kind. A result is a plan or a record of its date, ' +
+      'never proof of how the system works now.',
     inputSchema: {
       type: 'object',
       properties: {

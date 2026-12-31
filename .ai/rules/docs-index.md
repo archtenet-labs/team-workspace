@@ -15,8 +15,8 @@ mode here.
   corpus. Works for concrete questions (*"how does the checkout flow handle a failed
   payment?"*) as well as exact tokens (an env var, a header name, a role value). Usually one
   call to the answer.
-- **`find_work`** — the same search over what is **planned or was done**: specs, task plans,
-  release runbooks, spikes and incidents. Ask it whether somebody is already changing
+- **`docs_search_work`** — the same search over what is **planned or was done**: specs, task
+  plans, release runbooks, spikes and incidents. Ask it whether somebody is already changing
   something, what was decided and why, or what happened. Every result names its kind.
   **It is never proof of how the system works now**: a spec may never have been built.
 - **`docs_map`** — fallback. Returns the table of contents of `docs/` — every file, its
@@ -41,7 +41,7 @@ the connector docs under `.ai/`. So it is how you discover:
 - **Existing tooling.** There is very likely already a script for what you are about to
   hand-roll. Search the *problem*: "rebuild the docs index", "clone all repos", "trace one
   request across services", "check which version is in test".
-- **Prior work on the same problem** — ask `find_work`: a spike or an incident write-up may
+- **Prior work on the same problem** — ask `docs_search_work`: a spike or an incident write-up may
   already record the decision, the gotchas and the commands.
 - **Conventions, env vars, service relations** — the original purpose.
 
@@ -57,16 +57,16 @@ Do not write a throwaway script, invent a procedure, or start a broad `grep` swe
 | How work flows — phases, owners, hand-offs | `docs/sdlc/README.md` |
 | What to do with a ticket you just picked up | `docs/guides/sdlc-quickstart.md` |
 | How much process a piece of work earns | [`work-triage.md`](./work-triage.md) |
-| A feature spec, or the spec template | `find_work`, or `docs/SPECs/README.md` for the list and the template |
-| A one-page plan for small work | `find_work`, or `docs/tasks/README.md` for the list |
+| A feature spec, or the spec template | `docs_search_work`, or `docs/SPECs/README.md` for the list and the template |
+| A one-page plan for small work | `docs_search_work`, or `docs/tasks/README.md` for the list |
 | System architecture, patterns, conventions | `docs/architecture/README.md` |
 | How a request is followed across services | `docs/architecture/distributed-tracing.md`, `docs/guides/tracing-a-request.md` |
 | Business flows from the user's perspective | `docs/business/README.md` |
 | Onboarding, tool setup, runbooks | `docs/guides/README.md` |
 | What is deployed where, and how it got there | `infra/git-ops/README.md` |
-| Release-window runbooks | `find_work`, or `docs/release/README.md` for the list |
-| Security / production incidents | `find_work`, or `docs/incidents/README.md` for the list |
-| One-off investigations and audits | `find_work`, or `docs/spikes/README.md` for the list |
+| Release-window runbooks | `docs_search_work`, or `docs/release/README.md` for the list |
+| Security / production incidents | `docs_search_work`, or `docs/incidents/README.md` for the list |
+| One-off investigations and audits | `docs_search_work`, or `docs/spikes/README.md` for the list |
 | How the search index is built and curated | `docs/architecture/docs-rag.md`, `mcp/src/docs/sources.js` |
 | Skills available to the agent | `.ai/skills/README.md` |
 | The rules themselves | `CONTRIBUTING.md` |
@@ -93,7 +93,7 @@ a reminder, not a substitute for saying so in your summary.
 ## What is deliberately *not* indexed
 
 Specs, task one-pagers, release runbooks, spikes and incidents are kept out of
-`docs_search` on purpose, and have their own index behind `find_work`.
+`docs_search` on purpose, and have their own index behind `docs_search_work`.
 
 Specifications and task one-pagers describe **intent**, the records describe **one day**, and
 the rest of `docs/` describes **reality**. Retrieval has no notion of "planned" versus
@@ -107,6 +107,6 @@ them adds a second, worse delivery path where procedural text competes with refe
 on the domain words it necessarily contains.
 
 A `docs_search` that comes back empty on a feature does **not** mean nobody has planned it:
-ask `find_work` before concluding the work is unstarted. The
+ask `docs_search_work` before concluding the work is unstarted. The
 full reasoning is in the comment block in
 [`mcp/src/docs/sources.js`](../../mcp/src/docs/sources.js).

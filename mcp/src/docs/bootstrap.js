@@ -39,7 +39,7 @@ export async function bootstrapDocsSearch(config) {
   try {
     await ensureQdrantRunning(url);
   } catch (e) {
-    logger.warn(`[docs-rag] Qdrant auto-start failed: ${e.message}. docs_search and find_work will error until it's reachable.`);
+    logger.warn(`[docs-rag] Qdrant auto-start failed: ${e.message}. docs_search and docs_search_work will error until it's reachable.`);
     return;
   }
 

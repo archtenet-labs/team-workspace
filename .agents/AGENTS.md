@@ -21,7 +21,7 @@ Two of them apply to almost every task and are worth reading first:
 - **Never commit, push, or post anything without explicit approval for that specific
   action.** Approval for one does not carry to the next.
 - **`docs_search` before you `grep` or hand-roll a script.** There is very likely
-  already a doc or a script for it. For what is planned or was decided, ask `find_work`.
+  already a doc or a script for it. For what is planned or was decided, ask `docs_search_work`.
 
 Multi-step jobs — planning a piece of work, writing a spec, implementing it, reviewing an MR,
 cutting a release, fixing a vulnerability — have written procedures in

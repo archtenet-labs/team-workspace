@@ -38,9 +38,9 @@ growing without diluting what the agent works from.
 | Thing | Path | Searched with |
 | --- | --- | --- |
 | Process — the four phases | [`docs/sdlc/`](./README.md) | `docs_search` |
-| Specs | [`docs/SPECs/<code>-<slug>/`](../SPECs/README.md) | `find_work`, never `docs_search` — see below |
-| Task one-pagers | [`docs/tasks/<code>.task.md`](../tasks/README.md) | `find_work` |
-| Records of one day — runbooks, spikes, incidents | `docs/release/`, `docs/spikes/`, `docs/incidents/` | `find_work` |
+| Specs | [`docs/SPECs/<code>-<slug>/`](../SPECs/README.md) | `docs_search_work`, never `docs_search` — see below |
+| Task one-pagers | [`docs/tasks/<code>.task.md`](../tasks/README.md) | `docs_search_work` |
+| Records of one day — runbooks, spikes, incidents | `docs/release/`, `docs/spikes/`, `docs/incidents/` | `docs_search_work` |
 | Reference docs — how the system actually works | the rest of `docs/` | `docs_search` |
 | Rules given to every agent | [`.ai/rules/`](../../.ai/rules/README.md) | — |
 | Procedures the agent runs | [`.ai/skills/`](../../.ai/skills/README.md) | — |
@@ -54,7 +54,7 @@ vocabulary, same confident declarative sentences, often *more* detail, because i
 written while someone was thinking hard about the problem. The result is an agent that
 describes a feature that does not exist, which is strictly worse than finding nothing: a
 missing answer is visible, a fabricated one is not. So the caller chooses the question:
-`docs_search` for what is true, `find_work` for what is planned or was done.
+`docs_search` for what is true, `docs_search_work` for what is planned or was done.
 
 Rules and skills are in neither index, for a related reason — they are instructions addressed to an
 agent, already delivered by the agent runtime. Indexing them adds a second, worse delivery
@@ -258,7 +258,7 @@ A process document is a suggestion. These are the parts the tooling holds:
   tracker with Epics, Stories and Tasks.** The shapes map onto most tools, but the field
   names will not — adapt them rather than inventing an issue type to match the doc.
 - **Retrieval quality versus spec volume is an open question.** Specs have an index of their
-  own, so they cannot crowd out the reference docs. But `find_work` has been measured on a
+  own, so they cannot crowd out the reference docs. But `docs_search_work` has been measured on a
   handful of example files only. What it does with two hundred specs, half of them
   superseded, nobody here has seen yet.
 - **The QA-owned coverage split needs a QA engineer who will exercise it.** Where a

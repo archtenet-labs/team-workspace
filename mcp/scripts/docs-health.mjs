@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Health check for the two indexes, docs_search and find_work — the §13
+ * Health check for the two indexes, docs_search and docs_search_work — the §13
  * runbook as a command.
  *
  * Checks the halves in the order that ISOLATES a fault rather than just
@@ -70,7 +70,7 @@ async function main() {
 
   console.log('');
   if (problems === 0) {
-    console.log('Healthy — docs_search and find_work will return correct results.');
+    console.log('Healthy — docs_search and docs_search_work will return correct results.');
     process.exit(0);
   }
   console.log(`${problems} problem(s) found. Full rebuild from scratch:`);

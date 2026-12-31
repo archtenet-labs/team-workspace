@@ -203,7 +203,7 @@ documentation of one that works. The full reasoning is in
 [`docs/SPECs/README.md`](../SPECs/README.md#excluded-from-the-search-index--on-purpose) and
 in the comment block in [`mcp/src/docs/sources.js`](../../mcp/src/docs/sources.js).
 
-This does not hide them. `find_work` searches specs, together with task plans, runbooks,
+This does not hide them. `docs_search_work` searches specs, together with task plans, runbooks,
 spikes and incidents, and names the kind of every result, so the reader knows it is a plan.
 The split only stops them competing with reference documentation in a single
 undifferentiated ranked list.

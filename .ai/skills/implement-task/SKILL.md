@@ -61,7 +61,7 @@ this step only exists so you do not investigate a stale checkout.
 
 ## Step 3: Investigate
 
-1. **`docs_search` the problem first, then `find_work`.** There may already be a guide, a
+1. **`docs_search` the problem first, then `docs_search_work`.** There may already be a guide, a
    spike, or a prior task covering it — including one that says why the obvious approach does
    not work. See
    [`docs-index.md`](../../rules/docs-index.md).
