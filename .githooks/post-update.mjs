@@ -28,6 +28,7 @@ import { spawn, spawnSync, execFileSync } from 'node:child_process';
 import { appendFileSync, existsSync, openSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { isDocMarkdown } from '../scripts/lib/doc-markdown.mjs';
 
 const __dirname = fileURLToPath(new URL('.', import.meta.url));
 const ROOT = resolve(__dirname, '..');
@@ -80,20 +81,6 @@ function changedFiles() {
     }
   }
   return [];
-}
-
-/**
- * Is this a documentation markdown file worth reindexing for?
- *
- * CHANGELOG.md is excluded at any depth: release tooling rewrites changelogs on
- * every pipeline, so without this exclusion roughly every pull would trigger a
- * multi-minute rebuild for content nobody ever searches.
- */
-function isDocMarkdown(file) {
-  const lower = file.toLowerCase();
-  if (!lower.endsWith('.md')) return false;
-  if (lower === 'changelog.md' || lower.endsWith('/changelog.md')) return false;
-  return true;
 }
 
 const isManifest = (f) => /(^|\/)(package\.json|yarn\.lock)$/.test(f);
